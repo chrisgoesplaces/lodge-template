@@ -1,0 +1,1393 @@
+<!DOCTYPE html>
+<html lang="en" data-gemini-color-scheme-managed="" data-theme="light" style="color-scheme: light dark; overscroll-behavior: none auto;"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Alder Creek Lodge — QR Property &amp; Trail Explorer</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #f7f5f0;
+      --surface: #ffffff;
+      --surface-soft: #efeae0;
+      --text: #1f3328;
+      --muted: #5a6b60;
+      --accent: #2d5a43;
+      --cedar: #a66d3b;
+      --border: #ddd5c7;
+    }
+
+    body.mode-night {
+      --bg: #080d17;
+      --surface: #101829;
+      --surface-soft: #172238;
+      --text: #e8eef9;
+      --muted: #93a6c4;
+      --accent: #6ee7b7;
+      --cedar: #f59e0b;
+      --border: #23324d;
+    }
+
+    body.mode-night.red-vision {
+      --bg: #0c0202;
+      --surface: #180505;
+      --surface-soft: #240808;
+      --text: #ff7b7b;
+      --muted: #b84a4a;
+      --accent: #ff4d4d;
+      --cedar: #d93838;
+      --border: #4a1212;
+    }
+
+    body.mode-night.red-vision #panoImg {
+      filter: sepia(100%) hue-rotate(-50deg) saturate(280%) brightness(0.75);
+    }
+
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: var(--bg);
+      color: var(--text);
+      transition: background-color 0.25s ease, color 0.25s ease;
+    }
+
+    .surface-card {
+      background-color: var(--surface);
+      border: 1px solid var(--border);
+    }
+
+    .surface-soft {
+      background-color: var(--surface-soft);
+      border: 1px solid var(--border);
+    }
+
+    .text-muted { color: var(--muted); }
+
+    /* 21:9 Horizontal Panning Viewport */
+    #viewport {
+      position: relative;
+      width: 100%;
+      height: clamp(290px, 48vh, 460px);
+      overflow-x: auto;
+      overflow-y: hidden;
+      cursor: grab;
+      scrollbar-width: none;
+      -webkit-overflow-scrolling: touch;
+      user-select: none;
+    }
+    #viewport::-webkit-scrollbar { display: none; }
+    #viewport:active { cursor: grabbing; }
+
+    #panoStage {
+      position: relative;
+      height: 100%;
+      aspect-ratio: 21 / 9;
+      min-width: 100%;
+    }
+
+    .drag-over {
+      outline: 3px dashed var(--accent);
+      outline-offset: -4px;
+    }
+
+    /* Orientation Hairline Pins */
+    .ori-pin {
+      position: absolute;
+      transform: translate(-50%, -100%);
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      z-index: 10;
+    }
+    .ori-pin.dragging { z-index: 30; }
+    .ori-label {
+      background: rgba(247, 245, 240, 0.94);
+      color: #1f3328;
+      border: 1px solid rgba(31, 51, 40, 0.24);
+      padding: 4px 10px;
+      border-radius: 9999px;
+      font-size: 0.74rem;
+      font-weight: 700;
+      white-space: nowrap;
+      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.16);
+      transition: transform 0.15s ease, background-color 0.15s ease;
+    }
+    .ori-pin.selected .ori-label,
+    .ori-pin:hover .ori-label {
+      background: #1f3328;
+      color: #ffffff;
+      transform: translateY(-2px);
+    }
+    .ori-stem {
+      width: 1.5px;
+      height: 22px;
+      background: rgba(255, 255, 255, 0.92);
+      box-shadow: 0 0 4px rgba(0, 0, 0, 0.45);
+    }
+    .ori-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 9999px;
+      background: #ffffff;
+      border: 2px solid #1f3328;
+      box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.45);
+    }
+    .ori-pin.pulse .ori-dot {
+      animation: pinPulse 0.9s ease-out 2;
+    }
+    @keyframes pinPulse {
+      0% { box-shadow: 0 0 0 0 rgba(166, 109, 59, 0.95); }
+      100% { box-shadow: 0 0 0 18px rgba(166, 109, 59, 0); }
+    }
+
+    /* Wildlife Unobstructed Translucent Target Rings */
+    .wild-pin {
+      position: absolute;
+      transform: translate(-50%, -50%);
+      cursor: pointer;
+      z-index: 12;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+    .wild-pin.dragging { z-index: 30; }
+    .wild-ring {
+      width: 56px;
+      height: 56px;
+      border-radius: 9999px;
+      border: 2.5px solid rgba(255, 255, 255, 0.92);
+      background: rgba(255, 255, 255, 0.05);
+      box-shadow: 0 0 0 4px rgba(245, 158, 11, 0.28), inset 0 0 10px rgba(255, 255, 255, 0.14);
+      animation: wildPulse 2.2s infinite;
+      transition: transform 0.2s ease, border-color 0.2s ease;
+    }
+    .wild-pin.found .wild-ring {
+      border-color: #10b981;
+      box-shadow: 0 0 0 4px rgba(16, 185, 129, 0.28);
+      animation: none;
+    }
+    .wild-pin.selected .wild-ring,
+    .wild-pin:hover .wild-ring {
+      transform: scale(1.08);
+      border-color: #fbbf24;
+    }
+    @keyframes wildPulse {
+      0%, 100% { box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.35); }
+      50% { box-shadow: 0 0 0 11px rgba(245, 158, 11, 0.04); }
+    }
+    .wild-tag {
+      margin-top: 6px;
+      background: rgba(24, 38, 30, 0.88);
+      color: #ffffff;
+      padding: 3px 9px;
+      border-radius: 9999px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      white-space: nowrap;
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      backdrop-filter: blur(4px);
+    }
+    .wild-pin.found .wild-tag {
+      background: rgba(6, 95, 70, 0.92);
+      border-color: #34d399;
+    }
+
+    /* Night Sky Offset Labels */
+    .sky-label {
+      position: absolute;
+      transform: translate(-50%, -50%);
+      background: rgba(11, 18, 34, 0.72);
+      color: #dbeafe;
+      border: 1px solid rgba(147, 197, 253, 0.35);
+      padding: 3px 9px;
+      border-radius: 9999px;
+      font-size: 0.72rem;
+      font-weight: 600;
+      white-space: nowrap;
+      cursor: pointer;
+      backdrop-filter: blur(4px);
+      z-index: 14;
+    }
+    .sky-label.dragging { z-index: 30; }
+    .sky-label.selected {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+    body.mode-night.red-vision .sky-label {
+      background: rgba(30, 4, 4, 0.85);
+      color: #ff9999;
+      border-color: rgba(255, 90, 90, 0.45);
+    }
+
+    .map-node { cursor: pointer; }
+  </style>
+<style>*, ::before, ::after{--tw-border-spacing-x:0;--tw-border-spacing-y:0;--tw-translate-x:0;--tw-translate-y:0;--tw-rotate:0;--tw-skew-x:0;--tw-skew-y:0;--tw-scale-x:1;--tw-scale-y:1;--tw-pan-x: ;--tw-pan-y: ;--tw-pinch-zoom: ;--tw-scroll-snap-strictness:proximity;--tw-gradient-from-position: ;--tw-gradient-via-position: ;--tw-gradient-to-position: ;--tw-ordinal: ;--tw-slashed-zero: ;--tw-numeric-figure: ;--tw-numeric-spacing: ;--tw-numeric-fraction: ;--tw-ring-inset: ;--tw-ring-offset-width:0px;--tw-ring-offset-color:#fff;--tw-ring-color:rgb(59 130 246 / 0.5);--tw-ring-offset-shadow:0 0 #0000;--tw-ring-shadow:0 0 #0000;--tw-shadow:0 0 #0000;--tw-shadow-colored:0 0 #0000;--tw-blur: ;--tw-brightness: ;--tw-contrast: ;--tw-grayscale: ;--tw-hue-rotate: ;--tw-invert: ;--tw-saturate: ;--tw-sepia: ;--tw-drop-shadow: ;--tw-backdrop-blur: ;--tw-backdrop-brightness: ;--tw-backdrop-contrast: ;--tw-backdrop-grayscale: ;--tw-backdrop-hue-rotate: ;--tw-backdrop-invert: ;--tw-backdrop-opacity: ;--tw-backdrop-saturate: ;--tw-backdrop-sepia: ;--tw-contain-size: ;--tw-contain-layout: ;--tw-contain-paint: ;--tw-contain-style: }::backdrop{--tw-border-spacing-x:0;--tw-border-spacing-y:0;--tw-translate-x:0;--tw-translate-y:0;--tw-rotate:0;--tw-skew-x:0;--tw-skew-y:0;--tw-scale-x:1;--tw-scale-y:1;--tw-pan-x: ;--tw-pan-y: ;--tw-pinch-zoom: ;--tw-scroll-snap-strictness:proximity;--tw-gradient-from-position: ;--tw-gradient-via-position: ;--tw-gradient-to-position: ;--tw-ordinal: ;--tw-slashed-zero: ;--tw-numeric-figure: ;--tw-numeric-spacing: ;--tw-numeric-fraction: ;--tw-ring-inset: ;--tw-ring-offset-width:0px;--tw-ring-offset-color:#fff;--tw-ring-color:rgb(59 130 246 / 0.5);--tw-ring-offset-shadow:0 0 #0000;--tw-ring-shadow:0 0 #0000;--tw-shadow:0 0 #0000;--tw-shadow-colored:0 0 #0000;--tw-blur: ;--tw-brightness: ;--tw-contrast: ;--tw-grayscale: ;--tw-hue-rotate: ;--tw-invert: ;--tw-saturate: ;--tw-sepia: ;--tw-drop-shadow: ;--tw-backdrop-blur: ;--tw-backdrop-brightness: ;--tw-backdrop-contrast: ;--tw-backdrop-grayscale: ;--tw-backdrop-hue-rotate: ;--tw-backdrop-invert: ;--tw-backdrop-opacity: ;--tw-backdrop-saturate: ;--tw-backdrop-sepia: ;--tw-contain-size: ;--tw-contain-layout: ;--tw-contain-paint: ;--tw-contain-style: }/* ! tailwindcss v3.4.17 | MIT License | https://tailwindcss.com */*,::after,::before{box-sizing:border-box;border-width:0;border-style:solid;border-color:#e5e7eb}::after,::before{--tw-content:''}:host,html{line-height:1.5;-webkit-text-size-adjust:100%;-moz-tab-size:4;tab-size:4;font-family:ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";font-feature-settings:normal;font-variation-settings:normal;-webkit-tap-highlight-color:transparent}body{margin:0;line-height:inherit}hr{height:0;color:inherit;border-top-width:1px}abbr:where([title]){-webkit-text-decoration:underline dotted;text-decoration:underline dotted}h1,h2,h3,h4,h5,h6{font-size:inherit;font-weight:inherit}a{color:inherit;text-decoration:inherit}b,strong{font-weight:bolder}code,kbd,pre,samp{font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;font-feature-settings:normal;font-variation-settings:normal;font-size:1em}small{font-size:80%}sub,sup{font-size:75%;line-height:0;position:relative;vertical-align:baseline}sub{bottom:-.25em}sup{top:-.5em}table{text-indent:0;border-color:inherit;border-collapse:collapse}button,input,optgroup,select,textarea{font-family:inherit;font-feature-settings:inherit;font-variation-settings:inherit;font-size:100%;font-weight:inherit;line-height:inherit;letter-spacing:inherit;color:inherit;margin:0;padding:0}button,select{text-transform:none}button,input:where([type=button]),input:where([type=reset]),input:where([type=submit]){-webkit-appearance:button;background-color:transparent;background-image:none}:-moz-focusring{outline:auto}:-moz-ui-invalid{box-shadow:none}progress{vertical-align:baseline}::-webkit-inner-spin-button,::-webkit-outer-spin-button{height:auto}[type=search]{-webkit-appearance:textfield;outline-offset:-2px}::-webkit-search-decoration{-webkit-appearance:none}::-webkit-file-upload-button{-webkit-appearance:button;font:inherit}summary{display:list-item}blockquote,dd,dl,figure,h1,h2,h3,h4,h5,h6,hr,p,pre{margin:0}fieldset{margin:0;padding:0}legend{padding:0}menu,ol,ul{list-style:none;margin:0;padding:0}dialog{padding:0}textarea{resize:vertical}input::placeholder,textarea::placeholder{opacity:1;color:#9ca3af}[role=button],button{cursor:pointer}:disabled{cursor:default}audio,canvas,embed,iframe,img,object,svg,video{display:block;vertical-align:middle}img,video{max-width:100%;height:auto}[hidden]:where(:not([hidden=until-found])){display:none}.pointer-events-none{pointer-events:none}.pointer-events-auto{pointer-events:auto}.fixed{position:fixed}.absolute{position:absolute}.relative{position:relative}.sticky{position:sticky}.inset-0{inset:0px}.bottom-2\.5{bottom:0.625rem}.bottom-3{bottom:0.75rem}.bottom-5{bottom:1.25rem}.left-1\/2{left:50%}.left-2\.5{left:0.625rem}.left-3{left:0.75rem}.right-2\.5{right:0.625rem}.right-3{right:0.75rem}.right-5{right:1.25rem}.top-0{top:0px}.top-1\/2{top:50%}.top-3{top:0.75rem}.z-20{z-index:20}.z-30{z-index:30}.z-50{z-index:50}.mx-auto{margin-left:auto;margin-right:auto}.mb-2{margin-bottom:0.5rem}.mb-2\.5{margin-bottom:0.625rem}.mb-3{margin-bottom:0.75rem}.mt-0\.5{margin-top:0.125rem}.mt-2{margin-top:0.5rem}.mt-auto{margin-top:auto}.mt-2\.5{margin-top:0.625rem}.block{display:block}.flex{display:flex}.inline-flex{display:inline-flex}.grid{display:grid}.hidden{display:none}.h-1\.5{height:0.375rem}.h-9{height:2.25rem}.h-auto{height:auto}.h-full{height:100%}.min-h-screen{min-height:100vh}.w-28{width:7rem}.w-9{width:2.25rem}.w-full{width:100%}.w-16{width:4rem}.min-w-0{min-width:0px}.max-w-6xl{max-width:72rem}.max-w-md{max-width:28rem}.flex-1{flex:1 1 0%}.shrink-0{flex-shrink:0}.-translate-x-1\/2{--tw-translate-x:-50%;transform:translate(var(--tw-translate-x), var(--tw-translate-y)) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(var(--tw-scale-x)) scaleY(var(--tw-scale-y))}.-translate-y-1\/2{--tw-translate-y:-50%;transform:translate(var(--tw-translate-x), var(--tw-translate-y)) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(var(--tw-scale-x)) scaleY(var(--tw-scale-y))}.translate-y-2{--tw-translate-y:0.5rem;transform:translate(var(--tw-translate-x), var(--tw-translate-y)) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(var(--tw-scale-x)) scaleY(var(--tw-scale-y))}.cursor-pointer{cursor:pointer}.grid-cols-1{grid-template-columns:repeat(1, minmax(0, 1fr))}.grid-cols-2{grid-template-columns:repeat(2, minmax(0, 1fr))}.flex-col{flex-direction:column}.flex-wrap{flex-wrap:wrap}.items-center{align-items:center}.justify-end{justify-content:flex-end}.justify-center{justify-content:center}.justify-between{justify-content:space-between}.gap-1{gap:0.25rem}.gap-1\.5{gap:0.375rem}.gap-2{gap:0.5rem}.gap-3{gap:0.75rem}.gap-4{gap:1rem}.space-y-4 > :not([hidden]) ~ :not([hidden]){--tw-space-y-reverse:0;margin-top:calc(1rem * calc(1 - var(--tw-space-y-reverse)));margin-bottom:calc(1rem * var(--tw-space-y-reverse))}.space-y-1\.5 > :not([hidden]) ~ :not([hidden]){--tw-space-y-reverse:0;margin-top:calc(0.375rem * calc(1 - var(--tw-space-y-reverse)));margin-bottom:calc(0.375rem * var(--tw-space-y-reverse))}.overflow-hidden{overflow:hidden}.overflow-y-auto{overflow-y:auto}.truncate{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rounded-2xl{border-radius:1rem}.rounded-full{border-radius:9999px}.rounded-lg{border-radius:0.5rem}.rounded-xl{border-radius:0.75rem}.border{border-width:1px}.border-x-0{border-left-width:0px;border-right-width:0px}.border-y-0{border-top-width:0px;border-bottom-width:0px}.border-b{border-bottom-width:1px}.border-r-0{border-right-width:0px}.border-t{border-top-width:1px}.border-t-0{border-top-width:0px}.border-l-4{border-left-width:4px}.bg-amber-600{--tw-bg-opacity:1;background-color:rgb(217 119 6 / var(--tw-bg-opacity, 1))}.bg-black\/35{background-color:rgb(0 0 0 / 0.35)}.bg-black\/50{background-color:rgb(0 0 0 / 0.5)}.bg-black\/55{background-color:rgb(0 0 0 / 0.55)}.bg-white\/90{background-color:rgb(255 255 255 / 0.9)}.object-cover{object-fit:cover}.p-1{padding:0.25rem}.p-4{padding:1rem}.p-5{padding:1.25rem}.p-3{padding:0.75rem}.p-2\.5{padding:0.625rem}.px-2\.5{padding-left:0.625rem;padding-right:0.625rem}.px-3{padding-left:0.75rem;padding-right:0.75rem}.px-3\.5{padding-left:0.875rem;padding-right:0.875rem}.px-4{padding-left:1rem;padding-right:1rem}.py-1{padding-top:0.25rem;padding-bottom:0.25rem}.py-1\.5{padding-top:0.375rem;padding-bottom:0.375rem}.py-2{padding-top:0.5rem;padding-bottom:0.5rem}.py-2\.5{padding-top:0.625rem;padding-bottom:0.625rem}.py-3{padding-top:0.75rem;padding-bottom:0.75rem}.py-4{padding-top:1rem;padding-bottom:1rem}.px-2{padding-left:0.5rem;padding-right:0.5rem}.pb-3{padding-bottom:0.75rem}.pb-6{padding-bottom:1.5rem}.pt-2{padding-top:0.5rem}.pt-4{padding-top:1rem}.text-left{text-align:left}.text-\[11px\]{font-size:11px}.text-base{font-size:1rem;line-height:1.5rem}.text-lg{font-size:1.125rem;line-height:1.75rem}.text-sm{font-size:0.875rem;line-height:1.25rem}.text-xs{font-size:0.75rem;line-height:1rem}.font-bold{font-weight:700}.font-semibold{font-weight:600}.uppercase{text-transform:uppercase}.leading-relaxed{line-height:1.625}.tracking-tight{letter-spacing:-0.025em}.tracking-wider{letter-spacing:0.05em}.text-white{--tw-text-opacity:1;color:rgb(255 255 255 / var(--tw-text-opacity, 1))}.opacity-0{opacity:0}.shadow{--tw-shadow:0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1);--tw-shadow-colored:0 1px 3px 0 var(--tw-shadow-color), 0 1px 2px -1px var(--tw-shadow-color);box-shadow:var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow)}.shadow-2xl{--tw-shadow:0 25px 50px -12px rgb(0 0 0 / 0.25);--tw-shadow-colored:0 25px 50px -12px var(--tw-shadow-color);box-shadow:var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow)}.shadow-lg{--tw-shadow:0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);--tw-shadow-colored:0 10px 15px -3px var(--tw-shadow-color), 0 4px 6px -4px var(--tw-shadow-color);box-shadow:var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow)}.shadow-sm{--tw-shadow:0 1px 2px 0 rgb(0 0 0 / 0.05);--tw-shadow-colored:0 1px 2px 0 var(--tw-shadow-color);box-shadow:var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow)}.outline-none{outline:2px solid transparent;outline-offset:2px}.backdrop-blur-md{--tw-backdrop-blur:blur(12px);-webkit-backdrop-filter:var(--tw-backdrop-blur) var(--tw-backdrop-brightness) var(--tw-backdrop-contrast) var(--tw-backdrop-grayscale) var(--tw-backdrop-hue-rotate) var(--tw-backdrop-invert) var(--tw-backdrop-opacity) var(--tw-backdrop-saturate) var(--tw-backdrop-sepia);backdrop-filter:var(--tw-backdrop-blur) var(--tw-backdrop-brightness) var(--tw-backdrop-contrast) var(--tw-backdrop-grayscale) var(--tw-backdrop-hue-rotate) var(--tw-backdrop-invert) var(--tw-backdrop-opacity) var(--tw-backdrop-saturate) var(--tw-backdrop-sepia)}.transition{transition-property:color, background-color, border-color, fill, stroke, opacity, box-shadow, transform, filter, -webkit-text-decoration-color, -webkit-backdrop-filter;transition-property:color, background-color, border-color, text-decoration-color, fill, stroke, opacity, box-shadow, transform, filter, backdrop-filter;transition-property:color, background-color, border-color, text-decoration-color, fill, stroke, opacity, box-shadow, transform, filter, backdrop-filter, -webkit-text-decoration-color, -webkit-backdrop-filter;transition-timing-function:cubic-bezier(0.4, 0, 0.2, 1);transition-duration:150ms}.transition-all{transition-property:all;transition-timing-function:cubic-bezier(0.4, 0, 0.2, 1);transition-duration:150ms}.duration-200{transition-duration:200ms}.hover\:bg-black\/75:hover{background-color:rgb(0 0 0 / 0.75)}.hover\:opacity-85:hover{opacity:0.85}.hover\:opacity-90:hover{opacity:0.9}@media (min-width: 640px){.sm\:grid-cols-3{grid-template-columns:repeat(3, minmax(0, 1fr))}.sm\:p-5{padding:1.25rem}.sm\:text-base{font-size:1rem;line-height:1.5rem}.sm\:text-lg{font-size:1.125rem;line-height:1.75rem}.sm\:text-sm{font-size:0.875rem;line-height:1.25rem}}@media (min-width: 768px){.md\:grid-cols-5{grid-template-columns:repeat(5, minmax(0, 1fr))}}@media (min-width: 1024px){.lg\:col-span-5{grid-column:span 5 / span 5}.lg\:col-span-7{grid-column:span 7 / span 7}.lg\:grid-cols-12{grid-template-columns:repeat(12, minmax(0, 1fr))}}</style></head>
+<body class="min-h-screen flex flex-col" style="overscroll-behavior: none auto;">
+
+  <!-- Sticky Header -->
+  <header class="sticky top-0 z-30 surface-card border-x-0 border-t-0 backdrop-blur-md">
+    <div class="max-w-6xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="min-w-0">
+        <h1 id="lodgeTitle" class="text-base sm:text-lg font-bold tracking-tight truncate">Alder Creek Lodge</h1>
+        <p id="lodgeSubtitle" class="text-xs text-muted truncate">Porcupine Mountains, MI — QR Property &amp; Trail Explorer</p>
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <button id="quickUploadBtn" type="button" class="px-3 py-1.5 rounded-full text-xs font-semibold surface-card hover:opacity-85 transition cursor-pointer">
+          Upload Current Slot
+        </button>
+        <button id="calibrateBtn" type="button" class="px-3 py-1.5 rounded-full text-xs font-semibold surface-card hover:opacity-85 transition cursor-pointer">
+          Calibrate Pins
+        </button>
+        <button id="drawerBtn" type="button" class="px-3.5 py-1.5 rounded-full text-xs font-semibold text-white transition cursor-pointer hover:opacity-90" style="background-color: var(--accent);">
+          Template &amp; Photos
+        </button>
+        <input type="file" id="quickFileInput" accept="image/*" class="hidden">
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="flex-1 max-w-6xl w-full mx-auto px-4 py-4 space-y-4">
+
+    <!-- Mode & Stop Controls -->
+    <section class="flex flex-wrap items-center justify-between gap-3">
+      <div id="modeTabs" class="inline-flex p-1 rounded-full surface-soft gap-1">
+        <button data-mode="orientation" type="button" class="px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-semibold transition cursor-pointer" style="background-color: var(--surface); color: var(--text);">
+          Orientation
+        </button>
+        <button data-mode="wildlife" type="button" class="px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-semibold transition cursor-pointer" style="background-color: transparent; color: var(--muted);">
+          Wildlife &amp; Kids
+        </button>
+        <button data-mode="night" type="button" class="px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-semibold transition cursor-pointer" style="background-color: transparent; color: var(--muted);">
+          Night Sky
+        </button>
+      </div>
+      <div id="stopTabs" class="flex flex-wrap gap-1.5"><button type="button" class="px-3 py-1.5 rounded-full text-xs font-semibold transition cursor-pointer" style="background-color: var(--accent); color: rgb(255, 255, 255); border: 1px solid var(--border);">Main Deck Overlook</button><button type="button" class="px-3 py-1.5 rounded-full text-xs font-semibold transition cursor-pointer" style="background-color: var(--surface); color: var(--text); border: 1px solid var(--border);">Alder Creek Trail Fork</button><button type="button" class="px-3 py-1.5 rounded-full text-xs font-semibold transition cursor-pointer" style="background-color: var(--surface); color: var(--text); border: 1px solid var(--border);">Mirror Lake &amp; Creek Bend</button></div>
+    </section>
+
+    <!-- 21:9 Panorama Viewer -->
+    <section id="viewerShell" class="relative surface-card rounded-2xl overflow-hidden shadow-sm">
+      <!-- Top HUD -->
+      <div class="absolute top-3 left-3 right-3 z-20 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
+        <div id="activeSlotBadge" class="pointer-events-auto px-3 py-1 rounded-full text-xs font-semibold shadow-sm backdrop-blur-md" style="background: rgba(255,255,255,0.9); color: #1f3328;">Main Deck Overlook · Orientation Photo</div>
+        <div id="nightControls" class="pointer-events-auto flex flex-wrap gap-1.5"></div>
+      </div>
+
+      <!-- Left / Right Pan Arrows -->
+      <button id="panLeft" type="button" aria-label="Pan left" class="absolute left-2.5 top-1/2 -translate-y-1/2 z-20 w-9 h-9 rounded-full bg-black/55 text-white flex items-center justify-center text-lg hover:bg-black/75 cursor-pointer">
+        ‹
+      </button>
+      <button id="panRight" type="button" aria-label="Pan right" class="absolute right-2.5 top-1/2 -translate-y-1/2 z-20 w-9 h-9 rounded-full bg-black/55 text-white flex items-center justify-center text-lg hover:bg-black/75 cursor-pointer">
+        ›
+      </button>
+
+      <!-- Scrollable 21:9 Stage -->
+      <div id="viewport">
+        <div id="panoStage">
+          <img id="panoImg" alt="Property panorama" class="absolute inset-0 w-full h-full object-cover pointer-events-none" src="data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%201260%20540%22%3E%0A%20%20%20%20%20%20%20%20%3Cdefs%3E%3ClinearGradient%20id%3D%22g%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%220%22%20y2%3D%221%22%3E%0A%20%20%20%20%20%20%20%20%20%20%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%2393c5fd%22%2F%3E%3Cstop%20offset%3D%2255%25%22%20stop-color%3D%22%23dbeafe%22%2F%3E%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%232f4f3e%22%2F%3E%0A%20%20%20%20%20%20%20%20%3C%2FlinearGradient%3E%3C%2Fdefs%3E%0A%20%20%20%20%20%20%20%20%3Crect%20width%3D%221260%22%20height%3D%22540%22%20fill%3D%22url(%23g)%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Cpath%20d%3D%22M0%20320%20Q280%20210%20560%20275%20T1260%20260%20L1260%20540%20L0%20540%20Z%22%20fill%3D%22%233f6212%22%20opacity%3D%220.35%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Cpath%20d%3D%22M0%20375%20Q360%20310%20740%20365%20T1260%20340%20L1260%20540%20L0%20540%20Z%22%20fill%3D%22%232f4f3e%22%20opacity%3D%220.75%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Ctext%20x%3D%22630%22%20y%3D%22275%22%20text-anchor%3D%22middle%22%20fill%3D%22%23ffffff%22%20opacity%3D%220.9%22%20font-family%3D%22sans-serif%22%20font-size%3D%2224%22%20font-weight%3D%22700%22%3EMain%20Deck%20Overlook%20%E2%80%94%20Orientation%20Photo%3C%2Ftext%3E%0A%20%20%20%20%20%20%20%20%3Ctext%20x%3D%22630%22%20y%3D%22308%22%20text-anchor%3D%22middle%22%20fill%3D%22%23ffffff%22%20opacity%3D%220.68%22%20font-family%3D%22sans-serif%22%20font-size%3D%2214%22%3EDrop%2C%20paste%20(Cmd%2FCtrl%2BV)%2C%20or%20upload%20your%2021%3A9%20panorama%20here%3C%2Ftext%3E%0A%20%20%20%20%20%20%3C%2Fsvg%3E">
+          <svg id="skySvg" viewBox="0 0 100 100" preserveAspectRatio="none" class="absolute inset-0 w-full h-full pointer-events-none"></svg>
+          <div id="overlayLayer" class="absolute inset-0"><div class="ori-pin" style="left: 50%; top: 29%;"><div class="ori-label">West Ridge (1,958 ft)</div><div class="ori-stem"></div><div class="ori-dot"></div></div><div class="ori-pin" style="left: 67%; top: 32%;"><div class="ori-label">Pine Saddle &amp; Sunset</div><div class="ori-stem"></div><div class="ori-dot"></div></div><div class="ori-pin" style="left: 66%; top: 42%;"><div class="ori-label">Mirror Lake</div><div class="ori-stem"></div><div class="ori-dot"></div></div><div class="ori-pin" style="left: 63%; top: 54%;"><div class="ori-label">Alder Creek</div><div class="ori-stem"></div><div class="ori-dot"></div></div><div class="ori-pin" style="left: 58%; top: 74%;"><div class="ori-label">Meadow Trailhead</div><div class="ori-stem"></div><div class="ori-dot"></div></div></div>
+        </div>
+      </div>
+
+      <!-- Live Calibration Readout -->
+      <div id="coordBadge" class="hidden absolute bottom-3 left-3 z-20 px-3 py-1.5 rounded-lg bg-amber-600 text-white text-xs font-bold shadow">
+        Drag any pin or label to recalibrate
+      </div>
+
+      <!-- Pan Progress Bar -->
+      <div class="absolute bottom-2.5 left-1/2 -translate-x-1/2 z-20 w-28 h-1.5 rounded-full bg-black/35 overflow-hidden pointer-events-none">
+        <div id="panThumb" class="h-full bg-white/90 rounded-full" style="width: 100%; margin-left: 0%;"></div>
+      </div>
+    </section>
+
+    <!-- Lower Grid: Detail Card + Interactive SVG Trail Map -->
+    <section class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+      <div class="lg:col-span-7 surface-card rounded-2xl p-4 sm:p-5 shadow-sm flex flex-col justify-between gap-3">
+        <div>
+          <div id="detailCategory" class="text-[11px] font-bold uppercase tracking-wider" style="color: var(--cedar);">Main Deck Overlook · Peak</div>
+          <h2 id="detailTitle" class="text-lg font-bold mt-0.5">West Ridge (1,958 ft)</h2>
+          <div id="detailBody" class="mt-2 text-sm text-muted leading-relaxed"><p>Highest forested escarpment visible from the main deck. Best morning alpenglow.</p><div class="mt-2.5 p-3 rounded-xl surface-soft border-l-4 text-xs sm:text-sm" style="border-left-color: var(--accent);"><strong>Guest Tip:</strong> Accessible via the 2.4-mile West Ridge Trail Loop branching right at the lower fork.</div></div>
+        </div>
+        <div id="detailActions" class="flex flex-wrap gap-2"></div>
+      </div>
+
+      <div class="lg:col-span-5 surface-card rounded-2xl p-4 sm:p-5 shadow-sm">
+        <div class="flex items-center justify-between mb-2.5">
+          <h2 class="text-sm font-bold">Interactive Trail Map</h2>
+          <span class="text-[11px] font-semibold text-muted">Tap a stop or ridge to jump</span>
+        </div>
+        <svg id="trailMapSvg" viewBox="0 0 420 230" class="w-full h-auto block rounded-xl surface-soft">
+        <defs>
+          <marker id="loopArrow" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
+            <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#2d5a43"></path>
+          </marker>
+        </defs>
+
+        <!-- Mirror Lake & Alder Creek (left of meadow path) -->
+        <ellipse cx="196" cy="74" rx="68" ry="25" fill="#cfe5ef" opacity="0.92"></ellipse>
+        <text x="204" y="78" text-anchor="middle" font-size="9.5" font-weight="600" fill="#1f3328" opacity="0.68">Mirror Lake</text>
+        <path d="M 140 84 Q 148 112 140 136 Q 124 166 78 206" fill="none" stroke="#cfe5ef" stroke-width="9" stroke-linecap="round"></path>
+        <text x="86" y="168" text-anchor="middle" font-size="9" font-weight="600" fill="#1f3328" opacity="0.72">Alder Creek</text>
+
+        <!-- Meadow Path (Deck -> Fork) & Left Branch (Fork -> Bridge -> Shoreline) -->
+        <path d="M 225 205 Q 222 175 215 145" fill="none" stroke="#a66d3b" stroke-width="3" stroke-dasharray="6 4"></path>
+        <path d="M 215 145 Q 178 138 148 124 Q 134 106 140 82" fill="none" stroke="#a66d3b" stroke-width="2.8" stroke-dasharray="5 3.5"></path>
+
+        <!-- Cedar Footbridge over Alder Creek -->
+        <g transform="translate(148, 124) rotate(-32)">
+          <rect x="-7" y="-4" width="14" height="8" rx="1.5" fill="#8b5a2b" stroke="#ffffff" stroke-width="1"></rect>
+          <line x1="-4" y1="-4" x2="-4" y2="4" stroke="#ffffff" stroke-width="0.8"></line>
+          <line x1="0" y1="-4" x2="0" y2="4" stroke="#ffffff" stroke-width="0.8"></line>
+          <line x1="4" y1="-4" x2="4" y2="4" stroke="#ffffff" stroke-width="0.8"></line>
+        </g>
+        <text x="88" y="122" text-anchor="middle" font-size="9" font-weight="600" fill="#1f3328" opacity="0.82">Cedar Footbridge</text>
+
+        <!-- Right Branch: West Ridge Trail Loop (heads right, loops north around lake to West Ridge) -->
+        <path d="M 215 145 Q 298 148 344 108 Q 374 62 316 32 Q 242 16 155 28" fill="none" stroke="#2d5a43" stroke-width="2.4" stroke-dasharray="5 4" marker-end="url(#loopArrow)"></path>
+        <text x="332" y="140" text-anchor="middle" font-size="9.2" font-weight="700" fill="#2d5a43">West Ridge Trail Loop</text>
+
+        <!-- Clickable West Ridge Landmark -->
+        <g class="map-node" id="ridgeLandmarkNode">
+          <circle cx="155" cy="28" r="5.5" fill="#2d5a43" stroke="#f7f5f0" stroke-width="2"></circle>
+          <text x="155" y="14" text-anchor="middle" font-size="10" font-weight="700" fill="#2d5a43">West Ridge (1,958 ft)</text>
+        </g>
+
+        <!-- Stop Nodes -->
+        
+          <g class="map-node" data-scene="deck">
+            <circle cx="225" cy="205" r="9.5" fill="#2d5a43" stroke="#1f3328" stroke-width="2.5"></circle>
+            <text x="225" y="224" text-anchor="middle" font-size="10" font-weight="700" fill="#1f3328">Main Deck Overlook</text>
+          </g>
+        
+          <g class="map-node" data-scene="fork">
+            <circle cx="215" cy="145" r="7" fill="#ffffff" stroke="#1f3328" stroke-width="2.5"></circle>
+            <text x="215" y="165" text-anchor="middle" font-size="10" font-weight="700" fill="#1f3328">Alder Creek Trail Fork</text>
+          </g>
+        
+          <g class="map-node" data-scene="shoreline">
+            <circle cx="140" cy="82" r="7" fill="#ffffff" stroke="#1f3328" stroke-width="2.5"></circle>
+            <text x="98" y="68" text-anchor="middle" font-size="10" font-weight="700" fill="#1f3328">Mirror Lake &amp; Creek Bend</text>
+          </g>
+        
+      </svg>
+      </div>
+    </section>
+
+    <!-- Wildlife Explorer Checklist (0/9) -->
+    <section class="surface-card rounded-2xl p-4 sm:p-5 shadow-sm">
+      <div class="flex items-center justify-between gap-2 mb-3">
+        <h2 class="text-sm sm:text-base font-bold">Wildlife Explorer Checklist</h2>
+        <span id="checklistCount" class="text-xs font-bold px-2.5 py-1 rounded-full surface-soft">0 of 9 Found</span>
+      </div>
+      <div id="checklistGrid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-2"><button type="button" class="px-2.5 py-2 rounded-xl text-xs font-semibold text-left flex items-center gap-1.5 transition cursor-pointer surface-soft"><span>🦌</span><span class="truncate">Whitetail Fawn</span></button><button type="button" class="px-2.5 py-2 rounded-xl text-xs font-semibold text-left flex items-center gap-1.5 transition cursor-pointer surface-soft"><span>🦅</span><span class="truncate">Bald Eagle</span></button><button type="button" class="px-2.5 py-2 rounded-xl text-xs font-semibold text-left flex items-center gap-1.5 transition cursor-pointer surface-soft"><span>🦊</span><span class="truncate">Red Fox</span></button><button type="button" class="px-2.5 py-2 rounded-xl text-xs font-semibold text-left flex items-center gap-1.5 transition cursor-pointer surface-soft"><span>🪵</span><span class="truncate">Pileated Woodpecker</span></button><button type="button" class="px-2.5 py-2 rounded-xl text-xs font-semibold text-left flex items-center gap-1.5 transition cursor-pointer surface-soft"><span>🐿️</span><span class="truncate">Eastern Chipmunk</span></button><button type="button" class="px-2.5 py-2 rounded-xl text-xs font-semibold text-left flex items-center gap-1.5 transition cursor-pointer surface-soft"><span>🦔</span><span class="truncate">North American Porcupine</span></button><button type="button" class="px-2.5 py-2 rounded-xl text-xs font-semibold text-left flex items-center gap-1.5 transition cursor-pointer surface-soft"><span>🐦</span><span class="truncate">Belted Kingfisher</span></button><button type="button" class="px-2.5 py-2 rounded-xl text-xs font-semibold text-left flex items-center gap-1.5 transition cursor-pointer surface-soft"><span>🦆</span><span class="truncate">Common Loon</span></button><button type="button" class="px-2.5 py-2 rounded-xl text-xs font-semibold text-left flex items-center gap-1.5 transition cursor-pointer surface-soft"><span>🦦</span><span class="truncate">Northern River Otter</span></button></div>
+    </section>
+  </main>
+
+  <footer class="max-w-6xl w-full mx-auto px-4 pb-6 pt-2 text-xs text-muted flex flex-wrap justify-between gap-2">
+    <span>Sample Property — Demo Showcase (General orientation only, not a live navigation map).</span>
+    <span>Tip: Drag-and-drop or press Cmd/Ctrl+V to load an image into the active mode slot.</span>
+  </footer>
+
+  <!-- Template & Photos Slide-Over Drawer -->
+  <div id="drawerBackdrop" class="fixed inset-0 z-50 bg-black/50 flex justify-end">
+    <aside class="surface-card w-full max-w-md h-full p-5 overflow-y-auto flex flex-col gap-4 shadow-2xl border-y-0 border-r-0" style="overscroll-behavior: none;">
+      <div class="flex items-center justify-between border-b pb-3" style="border-color: var(--border);">
+        <div>
+          <h2 class="text-base font-bold">Template &amp; Photo Slots</h2>
+          <p class="text-xs text-muted">7 separate mode slots · Preset switcher · JSON export</p>
+        </div>
+        <button id="closeDrawerBtn" type="button" class="px-3 py-1 rounded-full text-xs font-semibold surface-soft cursor-pointer">
+          Close ✕
+        </button>
+      </div>
+
+      <div>
+        <div class="text-[11px] font-bold uppercase tracking-wider mb-2" style="color: var(--cedar);">Property Preset</div>
+        <div class="flex flex-wrap gap-2">
+          <button type="button" data-preset="alder" class="px-3 py-1.5 rounded-full text-xs font-semibold surface-soft hover:opacity-85 cursor-pointer">
+            Alder Creek Lodge (MI)
+          </button>
+          <button type="button" data-preset="hunter" class="px-3 py-1.5 rounded-full text-xs font-semibold surface-soft hover:opacity-85 cursor-pointer">
+            Hunter Ridge Inn (NY)
+          </button>
+        </div>
+      </div>
+
+      <div id="slotManager" class="space-y-4"><div><h3 class="text-[11px] font-bold uppercase tracking-wider mb-2" style="color: var(--cedar);">1. Orientation Photos (Realistic Daylight)</h3><div class="p-2.5 rounded-xl surface-soft mb-2 flex items-center gap-3"><img class="w-16 h-9 rounded-lg object-cover shrink-0 border" src="data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%201260%20540%22%3E%0A%20%20%20%20%20%20%20%20%3Cdefs%3E%3ClinearGradient%20id%3D%22g%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%220%22%20y2%3D%221%22%3E%0A%20%20%20%20%20%20%20%20%20%20%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%2393c5fd%22%2F%3E%3Cstop%20offset%3D%2255%25%22%20stop-color%3D%22%23dbeafe%22%2F%3E%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%232f4f3e%22%2F%3E%0A%20%20%20%20%20%20%20%20%3C%2FlinearGradient%3E%3C%2Fdefs%3E%0A%20%20%20%20%20%20%20%20%3Crect%20width%3D%221260%22%20height%3D%22540%22%20fill%3D%22url(%23g)%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Cpath%20d%3D%22M0%20320%20Q280%20210%20560%20275%20T1260%20260%20L1260%20540%20L0%20540%20Z%22%20fill%3D%22%233f6212%22%20opacity%3D%220.35%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Cpath%20d%3D%22M0%20375%20Q360%20310%20740%20365%20T1260%20340%20L1260%20540%20L0%20540%20Z%22%20fill%3D%22%232f4f3e%22%20opacity%3D%220.75%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Ctext%20x%3D%22630%22%20y%3D%22275%22%20text-anchor%3D%22middle%22%20fill%3D%22%23ffffff%22%20opacity%3D%220.9%22%20font-family%3D%22sans-serif%22%20font-size%3D%2224%22%20font-weight%3D%22700%22%3EMain%20Deck%20Overlook%20%E2%80%94%20Orientation%20Photo%3C%2Ftext%3E%0A%20%20%20%20%20%20%20%20%3Ctext%20x%3D%22630%22%20y%3D%22308%22%20text-anchor%3D%22middle%22%20fill%3D%22%23ffffff%22%20opacity%3D%220.68%22%20font-family%3D%22sans-serif%22%20font-size%3D%2214%22%3EDrop%2C%20paste%20(Cmd%2FCtrl%2BV)%2C%20or%20upload%20your%2021%3A9%20panorama%20here%3C%2Ftext%3E%0A%20%20%20%20%20%20%3C%2Fsvg%3E" style="border-color: var(--border);"><div class="flex-1 min-w-0 space-y-1.5"><div class="text-xs font-bold truncate">Main Deck Overlook</div><input class="w-full px-2 py-1 rounded-lg text-[11px] surface-card outline-none" placeholder="Paste image URL + Enter"><div class="flex items-center gap-1.5"><button type="button" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold surface-card cursor-pointer">Upload</button><button type="button" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold surface-card cursor-pointer">Reset</button><input type="file" accept="image/*" class="hidden"></div></div></div><div class="p-2.5 rounded-xl surface-soft mb-2 flex items-center gap-3"><img class="w-16 h-9 rounded-lg object-cover shrink-0 border" src="data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%201260%20540%22%3E%0A%20%20%20%20%20%20%20%20%3Cdefs%3E%3ClinearGradient%20id%3D%22g%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%220%22%20y2%3D%221%22%3E%0A%20%20%20%20%20%20%20%20%20%20%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%2393c5fd%22%2F%3E%3Cstop%20offset%3D%2255%25%22%20stop-color%3D%22%23dbeafe%22%2F%3E%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%232f4f3e%22%2F%3E%0A%20%20%20%20%20%20%20%20%3C%2FlinearGradient%3E%3C%2Fdefs%3E%0A%20%20%20%20%20%20%20%20%3Crect%20width%3D%221260%22%20height%3D%22540%22%20fill%3D%22url(%23g)%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Cpath%20d%3D%22M0%20320%20Q280%20210%20560%20275%20T1260%20260%20L1260%20540%20L0%20540%20Z%22%20fill%3D%22%233f6212%22%20opacity%3D%220.35%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Cpath%20d%3D%22M0%20375%20Q360%20310%20740%20365%20T1260%20340%20L1260%20540%20L0%20540%20Z%22%20fill%3D%22%232f4f3e%22%20opacity%3D%220.75%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Ctext%20x%3D%22630%22%20y%3D%22275%22%20text-anchor%3D%22middle%22%20fill%3D%22%23ffffff%22%20opacity%3D%220.9%22%20font-family%3D%22sans-serif%22%20font-size%3D%2224%22%20font-weight%3D%22700%22%3EAlder%20Creek%20Trail%20Fork%20%E2%80%94%20Orientation%20Photo%3C%2Ftext%3E%0A%20%20%20%20%20%20%20%20%3Ctext%20x%3D%22630%22%20y%3D%22308%22%20text-anchor%3D%22middle%22%20fill%3D%22%23ffffff%22%20opacity%3D%220.68%22%20font-family%3D%22sans-serif%22%20font-size%3D%2214%22%3EDrop%2C%20paste%20(Cmd%2FCtrl%2BV)%2C%20or%20upload%20your%2021%3A9%20panorama%20here%3C%2Ftext%3E%0A%20%20%20%20%20%20%3C%2Fsvg%3E" style="border-color: var(--border);"><div class="flex-1 min-w-0 space-y-1.5"><div class="text-xs font-bold truncate">Alder Creek Trail Fork</div><input class="w-full px-2 py-1 rounded-lg text-[11px] surface-card outline-none" placeholder="Paste image URL + Enter"><div class="flex items-center gap-1.5"><button type="button" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold surface-card cursor-pointer">Upload</button><button type="button" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold surface-card cursor-pointer">Reset</button><input type="file" accept="image/*" class="hidden"></div></div></div><div class="p-2.5 rounded-xl surface-soft mb-2 flex items-center gap-3"><img class="w-16 h-9 rounded-lg object-cover shrink-0 border" src="data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%201260%20540%22%3E%0A%20%20%20%20%20%20%20%20%3Cdefs%3E%3ClinearGradient%20id%3D%22g%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%220%22%20y2%3D%221%22%3E%0A%20%20%20%20%20%20%20%20%20%20%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%2393c5fd%22%2F%3E%3Cstop%20offset%3D%2255%25%22%20stop-color%3D%22%23dbeafe%22%2F%3E%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%232f4f3e%22%2F%3E%0A%20%20%20%20%20%20%20%20%3C%2FlinearGradient%3E%3C%2Fdefs%3E%0A%20%20%20%20%20%20%20%20%3Crect%20width%3D%221260%22%20height%3D%22540%22%20fill%3D%22url(%23g)%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Cpath%20d%3D%22M0%20320%20Q280%20210%20560%20275%20T1260%20260%20L1260%20540%20L0%20540%20Z%22%20fill%3D%22%233f6212%22%20opacity%3D%220.35%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Cpath%20d%3D%22M0%20375%20Q360%20310%20740%20365%20T1260%20340%20L1260%20540%20L0%20540%20Z%22%20fill%3D%22%232f4f3e%22%20opacity%3D%220.75%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Ctext%20x%3D%22630%22%20y%3D%22275%22%20text-anchor%3D%22middle%22%20fill%3D%22%23ffffff%22%20opacity%3D%220.9%22%20font-family%3D%22sans-serif%22%20font-size%3D%2224%22%20font-weight%3D%22700%22%3EMirror%20Lake%20%26%20Creek%20Bend%20%E2%80%94%20Orientation%20Photo%3C%2Ftext%3E%0A%20%20%20%20%20%20%20%20%3Ctext%20x%3D%22630%22%20y%3D%22308%22%20text-anchor%3D%22middle%22%20fill%3D%22%23ffffff%22%20opacity%3D%220.68%22%20font-family%3D%22sans-serif%22%20font-size%3D%2214%22%3EDrop%2C%20paste%20(Cmd%2FCtrl%2BV)%2C%20or%20upload%20your%2021%3A9%20panorama%20here%3C%2Ftext%3E%0A%20%20%20%20%20%20%3C%2Fsvg%3E" style="border-color: var(--border);"><div class="flex-1 min-w-0 space-y-1.5"><div class="text-xs font-bold truncate">Mirror Lake &amp; Creek Bend</div><input class="w-full px-2 py-1 rounded-lg text-[11px] surface-card outline-none" placeholder="Paste image URL + Enter"><div class="flex items-center gap-1.5"><button type="button" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold surface-card cursor-pointer">Upload</button><button type="button" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold surface-card cursor-pointer">Reset</button><input type="file" accept="image/*" class="hidden"></div></div></div></div><div><h3 class="text-[11px] font-bold uppercase tracking-wider mb-2" style="color: var(--cedar);">2. Wildlife &amp; Kids Art (Illustrated)</h3><div class="p-2.5 rounded-xl surface-soft mb-2 flex items-center gap-3"><img class="w-16 h-9 rounded-lg object-cover shrink-0 border" src="data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%201260%20540%22%3E%0A%20%20%20%20%20%20%20%20%3Cdefs%3E%3ClinearGradient%20id%3D%22g%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%220%22%20y2%3D%221%22%3E%0A%20%20%20%20%20%20%20%20%20%20%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%23bae6fd%22%2F%3E%3Cstop%20offset%3D%2255%25%22%20stop-color%3D%22%23fef3c7%22%2F%3E%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%234d7c4f%22%2F%3E%0A%20%20%20%20%20%20%20%20%3C%2FlinearGradient%3E%3C%2Fdefs%3E%0A%20%20%20%20%20%20%20%20%3Crect%20width%3D%221260%22%20height%3D%22540%22%20fill%3D%22url(%23g)%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Cpath%20d%3D%22M0%20320%20Q280%20210%20560%20275%20T1260%20260%20L1260%20540%20L0%20540%20Z%22%20fill%3D%22%2384cc16%22%20opacity%3D%220.35%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Cpath%20d%3D%22M0%20375%20Q360%20310%20740%20365%20T1260%20340%20L1260%20540%20L0%20540%20Z%22%20fill%3D%22%234d7c4f%22%20opacity%3D%220.75%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Ctext%20x%3D%22630%22%20y%3D%22275%22%20text-anchor%3D%22middle%22%20fill%3D%22%23ffffff%22%20opacity%3D%220.9%22%20font-family%3D%22sans-serif%22%20font-size%3D%2224%22%20font-weight%3D%22700%22%3EMain%20Deck%20Overlook%20%E2%80%94%20Wildlife%20%26%20Kids%20Art%3C%2Ftext%3E%0A%20%20%20%20%20%20%20%20%3Ctext%20x%3D%22630%22%20y%3D%22308%22%20text-anchor%3D%22middle%22%20fill%3D%22%23ffffff%22%20opacity%3D%220.68%22%20font-family%3D%22sans-serif%22%20font-size%3D%2214%22%3EDrop%2C%20paste%20(Cmd%2FCtrl%2BV)%2C%20or%20upload%20your%2021%3A9%20panorama%20here%3C%2Ftext%3E%0A%20%20%20%20%20%20%3C%2Fsvg%3E" style="border-color: var(--border);"><div class="flex-1 min-w-0 space-y-1.5"><div class="text-xs font-bold truncate">Main Deck Overlook</div><input class="w-full px-2 py-1 rounded-lg text-[11px] surface-card outline-none" placeholder="Paste image URL + Enter"><div class="flex items-center gap-1.5"><button type="button" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold surface-card cursor-pointer">Upload</button><button type="button" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold surface-card cursor-pointer">Reset</button><input type="file" accept="image/*" class="hidden"></div></div></div><div class="p-2.5 rounded-xl surface-soft mb-2 flex items-center gap-3"><img class="w-16 h-9 rounded-lg object-cover shrink-0 border" src="data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%201260%20540%22%3E%0A%20%20%20%20%20%20%20%20%3Cdefs%3E%3ClinearGradient%20id%3D%22g%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%220%22%20y2%3D%221%22%3E%0A%20%20%20%20%20%20%20%20%20%20%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%23bae6fd%22%2F%3E%3Cstop%20offset%3D%2255%25%22%20stop-color%3D%22%23fef3c7%22%2F%3E%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%234d7c4f%22%2F%3E%0A%20%20%20%20%20%20%20%20%3C%2FlinearGradient%3E%3C%2Fdefs%3E%0A%20%20%20%20%20%20%20%20%3Crect%20width%3D%221260%22%20height%3D%22540%22%20fill%3D%22url(%23g)%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Cpath%20d%3D%22M0%20320%20Q280%20210%20560%20275%20T1260%20260%20L1260%20540%20L0%20540%20Z%22%20fill%3D%22%2384cc16%22%20opacity%3D%220.35%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Cpath%20d%3D%22M0%20375%20Q360%20310%20740%20365%20T1260%20340%20L1260%20540%20L0%20540%20Z%22%20fill%3D%22%234d7c4f%22%20opacity%3D%220.75%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Ctext%20x%3D%22630%22%20y%3D%22275%22%20text-anchor%3D%22middle%22%20fill%3D%22%23ffffff%22%20opacity%3D%220.9%22%20font-family%3D%22sans-serif%22%20font-size%3D%2224%22%20font-weight%3D%22700%22%3EAlder%20Creek%20Trail%20Fork%20%E2%80%94%20Wildlife%20%26%20Kids%20Art%3C%2Ftext%3E%0A%20%20%20%20%20%20%20%20%3Ctext%20x%3D%22630%22%20y%3D%22308%22%20text-anchor%3D%22middle%22%20fill%3D%22%23ffffff%22%20opacity%3D%220.68%22%20font-family%3D%22sans-serif%22%20font-size%3D%2214%22%3EDrop%2C%20paste%20(Cmd%2FCtrl%2BV)%2C%20or%20upload%20your%2021%3A9%20panorama%20here%3C%2Ftext%3E%0A%20%20%20%20%20%20%3C%2Fsvg%3E" style="border-color: var(--border);"><div class="flex-1 min-w-0 space-y-1.5"><div class="text-xs font-bold truncate">Alder Creek Trail Fork</div><input class="w-full px-2 py-1 rounded-lg text-[11px] surface-card outline-none" placeholder="Paste image URL + Enter"><div class="flex items-center gap-1.5"><button type="button" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold surface-card cursor-pointer">Upload</button><button type="button" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold surface-card cursor-pointer">Reset</button><input type="file" accept="image/*" class="hidden"></div></div></div><div class="p-2.5 rounded-xl surface-soft mb-2 flex items-center gap-3"><img class="w-16 h-9 rounded-lg object-cover shrink-0 border" src="data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%201260%20540%22%3E%0A%20%20%20%20%20%20%20%20%3Cdefs%3E%3ClinearGradient%20id%3D%22g%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%220%22%20y2%3D%221%22%3E%0A%20%20%20%20%20%20%20%20%20%20%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%23bae6fd%22%2F%3E%3Cstop%20offset%3D%2255%25%22%20stop-color%3D%22%23fef3c7%22%2F%3E%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%234d7c4f%22%2F%3E%0A%20%20%20%20%20%20%20%20%3C%2FlinearGradient%3E%3C%2Fdefs%3E%0A%20%20%20%20%20%20%20%20%3Crect%20width%3D%221260%22%20height%3D%22540%22%20fill%3D%22url(%23g)%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Cpath%20d%3D%22M0%20320%20Q280%20210%20560%20275%20T1260%20260%20L1260%20540%20L0%20540%20Z%22%20fill%3D%22%2384cc16%22%20opacity%3D%220.35%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Cpath%20d%3D%22M0%20375%20Q360%20310%20740%20365%20T1260%20340%20L1260%20540%20L0%20540%20Z%22%20fill%3D%22%234d7c4f%22%20opacity%3D%220.75%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Ctext%20x%3D%22630%22%20y%3D%22275%22%20text-anchor%3D%22middle%22%20fill%3D%22%23ffffff%22%20opacity%3D%220.9%22%20font-family%3D%22sans-serif%22%20font-size%3D%2224%22%20font-weight%3D%22700%22%3EMirror%20Lake%20%26%20Creek%20Bend%20%E2%80%94%20Wildlife%20%26%20Kids%20Art%3C%2Ftext%3E%0A%20%20%20%20%20%20%20%20%3Ctext%20x%3D%22630%22%20y%3D%22308%22%20text-anchor%3D%22middle%22%20fill%3D%22%23ffffff%22%20opacity%3D%220.68%22%20font-family%3D%22sans-serif%22%20font-size%3D%2214%22%3EDrop%2C%20paste%20(Cmd%2FCtrl%2BV)%2C%20or%20upload%20your%2021%3A9%20panorama%20here%3C%2Ftext%3E%0A%20%20%20%20%20%20%3C%2Fsvg%3E" style="border-color: var(--border);"><div class="flex-1 min-w-0 space-y-1.5"><div class="text-xs font-bold truncate">Mirror Lake &amp; Creek Bend</div><input class="w-full px-2 py-1 rounded-lg text-[11px] surface-card outline-none" placeholder="Paste image URL + Enter"><div class="flex items-center gap-1.5"><button type="button" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold surface-card cursor-pointer">Upload</button><button type="button" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold surface-card cursor-pointer">Reset</button><input type="file" accept="image/*" class="hidden"></div></div></div></div><div><h3 class="text-[11px] font-bold uppercase tracking-wider mb-2" style="color: var(--cedar);">3. Night Sky Stargazing</h3><div class="p-2.5 rounded-xl surface-soft mb-2 flex items-center gap-3"><img class="w-16 h-9 rounded-lg object-cover shrink-0 border" src="data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%201260%20540%22%3E%0A%20%20%20%20%20%20%20%20%3Cdefs%3E%3ClinearGradient%20id%3D%22g%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%220%22%20y2%3D%221%22%3E%0A%20%20%20%20%20%20%20%20%20%20%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%23050914%22%2F%3E%3Cstop%20offset%3D%2255%25%22%20stop-color%3D%22%230f1e38%22%2F%3E%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%230b1a16%22%2F%3E%0A%20%20%20%20%20%20%20%20%3C%2FlinearGradient%3E%3C%2Fdefs%3E%0A%20%20%20%20%20%20%20%20%3Crect%20width%3D%221260%22%20height%3D%22540%22%20fill%3D%22url(%23g)%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Cpath%20d%3D%22M0%20320%20Q280%20210%20560%20275%20T1260%20260%20L1260%20540%20L0%20540%20Z%22%20fill%3D%22%2322c55e%22%20opacity%3D%220.35%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Cpath%20d%3D%22M0%20375%20Q360%20310%20740%20365%20T1260%20340%20L1260%20540%20L0%20540%20Z%22%20fill%3D%22%230b1a16%22%20opacity%3D%220.75%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Ctext%20x%3D%22630%22%20y%3D%22275%22%20text-anchor%3D%22middle%22%20fill%3D%22%23ffffff%22%20opacity%3D%220.9%22%20font-family%3D%22sans-serif%22%20font-size%3D%2224%22%20font-weight%3D%22700%22%3EMain%20Deck%20Overlook%20%E2%80%94%20Night%20Sky%3C%2Ftext%3E%0A%20%20%20%20%20%20%20%20%3Ctext%20x%3D%22630%22%20y%3D%22308%22%20text-anchor%3D%22middle%22%20fill%3D%22%23ffffff%22%20opacity%3D%220.68%22%20font-family%3D%22sans-serif%22%20font-size%3D%2214%22%3EDrop%2C%20paste%20(Cmd%2FCtrl%2BV)%2C%20or%20upload%20your%2021%3A9%20panorama%20here%3C%2Ftext%3E%0A%20%20%20%20%20%20%3C%2Fsvg%3E" style="border-color: var(--border);"><div class="flex-1 min-w-0 space-y-1.5"><div class="text-xs font-bold truncate">Main Deck Overlook</div><input class="w-full px-2 py-1 rounded-lg text-[11px] surface-card outline-none" placeholder="Paste image URL + Enter"><div class="flex items-center gap-1.5"><button type="button" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold surface-card cursor-pointer">Upload</button><button type="button" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold surface-card cursor-pointer">Reset</button><input type="file" accept="image/*" class="hidden"></div></div></div></div></div>
+
+      <div class="border-t pt-4 mt-auto flex flex-wrap gap-2" style="border-color: var(--border);">
+        <button id="copyJsonBtn" type="button" class="px-3 py-2 rounded-xl text-xs font-semibold surface-soft hover:opacity-85 cursor-pointer">
+          Copy JSON Config
+        </button>
+        <button id="exportHtmlBtn" type="button" class="px-3.5 py-2 rounded-xl text-xs font-semibold text-white hover:opacity-90 cursor-pointer" style="background-color: var(--accent);">
+          Download Self-Contained HTML
+        </button>
+      </div>
+    </aside>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 px-4 py-2.5 rounded-xl text-xs font-semibold shadow-lg transition-all duration-200 opacity-0 translate-y-2 pointer-events-none" style="background-color: #1f3328; color: #ffffff;">
+  </div>
+
+  <script>
+    // Shared regional wildlife species library (reusable across lodges)
+    const WILDLIFE_LIBRARY = {
+      "whitetail-fawn": {
+        name: "Whitetail Fawn", emoji: "🦌", habitat: "Meadow Path Edge",
+        fact: "White spots mimic dappled forest sunlight, helping fawns stay camouflaged in tall meadow grass.",
+        tip: "Scan the quiet grassy trail just below the deck railing around dawn and dusk.", sound: "fawn"
+      },
+      "bald-eagle": {
+        name: "Bald Eagle", emoji: "🦅", habitat: "High Ridge Thermals",
+        fact: "With a wingspan up to 7 feet, eagles ride warm air currents above Mirror Lake while scanning for fish.",
+        tip: "Look high above the forested ridge line—listen for a high, rapid chatter.", sound: "eagle"
+      },
+      "red-fox": {
+        name: "Red Fox", emoji: "🦊", habitat: "Wildflower & Pine Edge",
+        fact: "Foxes have keen hearing that lets them pinpoint tiny meadow mice moving beneath ferns and leaves.",
+        tip: "Watch the wildflowers and boulders along the right side of the deck clearing.", sound: "fox"
+      },
+      "pileated-woodpecker": {
+        name: "Pileated Woodpecker", emoji: "🪵", habitat: "Tall Birch & Pine Trunks",
+        fact: "North America's largest woodpecker chisels rectangular holes into dead wood searching for carpenter ants.",
+        tip: "Listen for a loud, resonant drumming echo through the trail fork canopy.", sound: "woodpecker"
+      },
+      "eastern-chipmunk": {
+        name: "Eastern Chipmunk", emoji: "🐿️", habitat: "Mossy Trailside Rocks",
+        fact: "Their stretchy cheek pouches can carry dozens of acorns and berries back to underground burrows.",
+        tip: "Listen for quick 'chip-chip' alarm calls near the mossy boulders at the fork.", sound: "chipmunk"
+      },
+      "porcupine": {
+        name: "North American Porcupine", emoji: "🦔", habitat: "Rocky Hemlock Slope",
+        fact: "Porcupines don't shoot their quills—the 30,000 barbed quills simply detach easily on contact.",
+        tip: "Look near mossy rocks and low pine branches along the right-hand Ridge Ascent trail.", sound: "porcupine"
+      },
+      "belted-kingfisher": {
+        name: "Belted Kingfisher", emoji: "🐦", habitat: "Overhanging Shoreline Branches",
+        fact: "Unlike most birds, female Belted Kingfishers are more colorful than males, wearing a rusty belly band.",
+        tip: "Watch dead branches overhanging the dock and listen for a loud, dry rattling call.", sound: "kingfisher"
+      },
+      "common-loon": {
+        name: "Common Loon", emoji: "🦆", habitat: "Calm Open Lake",
+        fact: "Loons have solid bones instead of hollow ones, letting them dive over 150 feet deep to chase minnows.",
+        tip: "Listen across Mirror Lake at twilight for their haunting, echoing wail and tremolo.", sound: "loon"
+      },
+      "river-otter": {
+        name: "Northern River Otter", emoji: "🦦", habitat: "Rocky Creek Mouth",
+        fact: "Playful swimmers with webbed feet and waterproof fur that can hold their breath for up to 8 minutes.",
+        tip: "Check the smooth creek boulders where Alder Creek spills into Mirror Lake.", sound: "otter"
+      }
+    };
+
+    // Clean SVG fallback generator when no custom panorama has been uploaded yet
+    function makeFallbackSvg(title, topColor, midColor, botColor, accent) {
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1260 540">
+        <defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="${topColor}"/><stop offset="55%" stop-color="${midColor}"/><stop offset="100%" stop-color="${botColor}"/>
+        </linearGradient></defs>
+        <rect width="1260" height="540" fill="url(#g)"/>
+        <path d="M0 320 Q280 210 560 275 T1260 260 L1260 540 L0 540 Z" fill="${accent}" opacity="0.35"/>
+        <path d="M0 375 Q360 310 740 365 T1260 340 L1260 540 L0 540 Z" fill="${botColor}" opacity="0.75"/>
+        <text x="630" y="275" text-anchor="middle" fill="#ffffff" opacity="0.9" font-family="sans-serif" font-size="24" font-weight="700">${title}</text>
+        <text x="630" y="308" text-anchor="middle" fill="#ffffff" opacity="0.68" font-family="sans-serif" font-size="14">Drop, paste (Cmd/Ctrl+V), or upload your 21:9 panorama here</text>
+      </svg>`;
+      return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
+    }
+
+    // Declarative lodge presets — 100% of map geometry, stops, pins, and constellations live here
+    const PRESETS = {
+      alder: {
+        id: "alder",
+        name: "Alder Creek Lodge",
+        subtitle: "Porcupine Mountains, MI — QR Property & Trail Explorer",
+        mapData: {
+          // Oriented outward/north from Main Deck at bottom toward Mirror Lake & West Ridge at top
+          lake: { cx: 196, cy: 74, rx: 68, ry: 25, label: "Mirror Lake", labelX: 204, labelY: 78 },
+          creekPath: "M 140 84 Q 148 112 140 136 Q 124 166 78 206",
+          creekLabel: { text: "Alder Creek", x: 86, y: 168 },
+          meadowPath: "M 225 205 Q 222 175 215 145",
+          leftBranchPath: "M 215 145 Q 178 138 148 124 Q 134 106 140 82",
+          bridge: { x: 148, y: 124, angle: -32, label: "Cedar Footbridge", labelX: 88, labelY: 122 },
+          rightLoopPath: "M 215 145 Q 298 148 344 108 Q 374 62 316 32 Q 242 16 155 28",
+          rightLoopLabel: { text: "West Ridge Trail Loop", x: 332, y: 140 },
+          ridgeLandmark: {
+            x: 155, y: 28,
+            label: "West Ridge (1,958 ft)",
+            labelX: 155, labelY: 14,
+            targetSceneId: "deck",
+            targetPinId: "west-ridge"
+          }
+        },
+        scenes: [
+          {
+            id: "deck",
+            name: "Main Deck Overlook",
+            mapPos: { x: 225, y: 205, labelDx: 0, labelDy: 19 },
+            orientationImage: "",
+            wildlifeImage: "",
+            nightSkyImage: "",
+            orientationPins: [
+              { id: "west-ridge", label: "West Ridge (1,958 ft)", x: 50, y: 29, kind: "Peak", summary: "Highest forested escarpment visible from the main deck. Best morning alpenglow.", tip: "Accessible via the 2.4-mile West Ridge Trail Loop branching right at the lower fork." },
+              { id: "pine-saddle", label: "Pine Saddle & Sunset", x: 67, y: 32, kind: "Bearing", summary: "West-northwest gap where summer sunsets drop behind the Superior basin.", tip: "Golden hour hits the deck railing ~35 minutes before official sunset." },
+              { id: "mirror-lake", label: "Mirror Lake", x: 66, y: 42, kind: "Water", summary: "Spring-fed kettle lake ringed by white birch and hemlocks.", tip: "10-minute gentle walk down the Meadow Path and across Cedar Footbridge." },
+              { id: "alder-creek", label: "Alder Creek", x: 63, y: 54, kind: "Water", summary: "Cold snowmelt creek winding along the left side of the meadow path into Mirror Lake.", tip: "Follow the sound of riffles from the deck to find the footbridge crossing." },
+              { id: "meadow-trailhead", label: "Meadow Trailhead", x: 58, y: 74, kind: "Trail Access", summary: "Starts directly below the deck stairs—easy, wide footpath to the Trail Fork.", tip: "Stroller-friendly for the first 0.25 miles to the creek bench." }
+            ],
+            wildlifePins: [
+              { id: "w-fawn", speciesId: "whitetail-fawn", x: 35, y: 63 },
+              { id: "w-eagle", speciesId: "bald-eagle", x: 74, y: 16 },
+              { id: "w-fox", speciesId: "red-fox", x: 85, y: 75 }
+            ],
+            constellations: [
+              {
+                id: "ursa-major", name: "Ursa Major (Big Dipper)", labelPos: { x: 52, y: 11 },
+                points: [[46,24],[50,20],[53,18],[55,15],[59,17],[58,21],[54,21]],
+                summary: "Follow the two outer bowl stars upward and right to point straight to Polaris.",
+                tip: "High and clear over Mirror Lake throughout late spring and summer evenings."
+              },
+              {
+                id: "polaris", name: "Polaris & Little Dipper", labelPos: { x: 70, y: 8 },
+                points: [[66,10],[67,14],[69,17],[71,19]],
+                summary: "The North Star sits nearly motionless at 46.8° above the northern Michigan horizon.",
+                tip: "Use Red-Light Vision for 10 minutes so the fainter stars of the Little Dipper pop out."
+              },
+              {
+                id: "cassiopeia", name: "Cassiopeia", labelPos: { x: 38, y: 10 },
+                points: [[33,15],[35,19],[38,16],[40,20],[43,15]],
+                summary: "Distinctive 'W' shape perched opposite the Big Dipper across the North Star.",
+                tip: "A rich band of the Milky Way sweeps directly behind Cassiopeia on moonless nights."
+              },
+              {
+                id: "aurora", name: "Aurora Borealis Horizon", labelPos: { x: 57, y: 29 }, isAurora: true,
+                points: [[42,30],[50,28],[58,27],[66,29]],
+                summary: "Upper Peninsula dark skies allow Northern Lights displays even during moderate Kp 4–5 storms.",
+                tip: "Look for a faint pale-green arc above the ridge—phone night mode reveals colors first."
+              }
+            ]
+          },
+          {
+            id: "fork",
+            name: "Alder Creek Trail Fork",
+            mapPos: { x: 215, y: 145, labelDx: 0, labelDy: 20 },
+            orientationImage: "",
+            wildlifeImage: "",
+            orientationPins: [
+              { id: "cedar-bridge", label: "Left: Cedar Footbridge (Easy Loop)", x: 24, y: 51, kind: "Junction Left", summary: "Crosses Alder Creek on a wide cedar bridge and winds flatly to Mirror Lake Dock (0.4 mi).", tip: "Best choice for kids, morning coffee walks, and birdwatching." },
+              { id: "signpost", label: "Trail Junction Signpost", x: 50, y: 36, kind: "Orientation", summary: "0.3 miles below the Main Lodge Deck. Cell signal typically drops beyond this point.", tip: "Offline cache keeps this guide available all the way to the lake and ridge." },
+              { id: "west-ridge-loop", label: "Right: West Ridge Trail Loop (Moderate)", x: 68, y: 44, kind: "Junction Right", summary: "Climbs east through hemlock and boulders, looping around the far side of Mirror Lake to West Ridge (1,958 ft).", tip: "Sturdy shoes recommended after rain; roots and boulders get slick." }
+            ],
+            wildlifePins: [
+              { id: "w-woodpecker", speciesId: "pileated-woodpecker", x: 15, y: 38 },
+              { id: "w-chipmunk", speciesId: "eastern-chipmunk", x: 67, y: 81 },
+              { id: "w-porcupine", speciesId: "porcupine", x: 84, y: 75 }
+            ]
+          },
+          {
+            id: "shoreline",
+            name: "Mirror Lake & Creek Bend",
+            mapPos: { x: 140, y: 82, labelDx: -42, labelDy: -14 },
+            orientationImage: "",
+            wildlifeImage: "",
+            orientationPins: [
+              { id: "boat-dock", label: "Cedar Boat Dock", x: 24, y: 60, kind: "Amenity", summary: "Guest kayaks, canoes, and life vests are racked just behind the birch grove on the left.", tip: "Morning water is glassiest before 9:30 a.m." },
+              { id: "escarpment", label: "Far Shore Escarpment", x: 37, y: 31, kind: "Landmark", summary: "Basalt bluff rising across the north basin of Mirror Lake.", tip: "Great acoustic echo spot—listen for loons calling from this cove." },
+              { id: "swim-cove", label: "Mirror Lake Swim Cove", x: 50, y: 46, kind: "Water", summary: "Sandy-pebble entry just past the dock pilings; gradual depth out to 8 feet.", tip: "Water stays brisk early in the season; warm afternoons peak in July–August." },
+              { id: "creek-mouth", label: "Alder Creek Mouth", x: 56, y: 74, kind: "Habitat", summary: "Cool inflow creates an oxygen-rich eddy favored by minnows, kingfishers, and otters.", tip: "Step quietly onto the mossy bank for the best wildlife viewing." }
+            ],
+            wildlifePins: [
+              { id: "w-kingfisher", speciesId: "belted-kingfisher", x: 19, y: 22 },
+              { id: "w-loon", speciesId: "common-loon", x: 60, y: 75 },
+              { id: "w-otter", speciesId: "river-otter", x: 83, y: 74 }
+            ]
+          }
+        ]
+      },
+      hunter: {
+        id: "hunter",
+        name: "Hunter Ridge Inn",
+        subtitle: "Catskill Mountains, NY — Sample Template Preset",
+        mapData: {
+          lake: { cx: 202, cy: 76, rx: 60, ry: 23, label: "Mountain Pond", labelX: 208, labelY: 80 },
+          creekPath: "M 148 84 Q 154 114 142 140 Q 120 170 76 206",
+          creekLabel: { text: "Schoharie Creek", x: 86, y: 170 },
+          meadowPath: "M 228 205 Q 224 174 218 145",
+          leftBranchPath: "M 218 145 Q 182 138 152 124 Q 138 106 146 84",
+          bridge: { x: 152, y: 124, angle: -30, label: "Hemlock Bridge", labelX: 90, labelY: 122 },
+          rightLoopPath: "M 218 145 Q 300 146 344 106 Q 370 60 314 32 Q 244 16 160 28",
+          rightLoopLabel: { text: "Escarpment Loop", x: 332, y: 140 },
+          ridgeLandmark: {
+            x: 160, y: 28,
+            label: "Hunter Face (3,200 ft)",
+            labelX: 160, labelY: 14,
+            targetSceneId: "deck",
+            targetPinId: "h-ridge"
+          }
+        },
+        scenes: [
+          {
+            id: "deck", name: "Terrace Overlook", mapPos: { x: 228, y: 205, labelDx: 0, labelDy: 19 },
+            orientationImage: "", wildlifeImage: "", nightSkyImage: "",
+            orientationPins: [
+              { id: "h-ridge", label: "Hunter Face (3,200 ft)", x: 46, y: 30, kind: "Peak", summary: "Gladed ski trails and sandstone ledges directly opposite the main terrace.", tip: "Clear winter sightlines from the firepit chairs." },
+              { id: "h-valley", label: "West Valley Sunset", x: 70, y: 34, kind: "Bearing", summary: "Open Catskills clove catching late afternoon light.", tip: "Best viewed from the lower lawn terrace." }
+            ],
+            wildlifePins: [
+              { id: "hw-fawn", speciesId: "whitetail-fawn", x: 36, y: 64 },
+              { id: "hw-eagle", speciesId: "bald-eagle", x: 72, y: 18 }
+            ],
+            constellations: [
+              { id: "h-ursa", name: "Ursa Major", labelPos: { x: 52, y: 12 }, points: [[46,24],[50,20],[53,18],[55,15],[59,17],[58,21],[54,21]], summary: "Bright northern dipper hovering above the Catskill ridge.", tip: "Toggle Red-Light Vision to preserve dark adaptation." }
+            ]
+          },
+          {
+            id: "fork", name: "Hemlock Split", mapPos: { x: 218, y: 145, labelDx: 0, labelDy: 20 },
+            orientationImage: "", wildlifeImage: "",
+            orientationPins: [
+              { id: "h-left", label: "Left: Creek Meadow", x: 26, y: 52, kind: "Junction Left", summary: "Gentle loop back toward the cabins and sauna.", tip: "15-minute easy stroll." },
+              { id: "h-right", label: "Right: Escarpment Climb", x: 68, y: 44, kind: "Junction Right", summary: "Steeper rocky switchbacks to the upper vista.", tip: "Allow 45 minutes round trip." }
+            ],
+            wildlifePins: [
+              { id: "hw-wood", speciesId: "pileated-woodpecker", x: 18, y: 38 },
+              { id: "hw-porc", speciesId: "porcupine", x: 82, y: 74 }
+            ]
+          },
+          {
+            id: "shoreline", name: "Mountain Pond", mapPos: { x: 146, y: 84, labelDx: -42, labelDy: -14 },
+            orientationImage: "", wildlifeImage: "",
+            orientationPins: [
+              { id: "h-dock", label: "Cedar Pier", x: 24, y: 60, kind: "Amenity", summary: "Quiet sunrise coffee spot along the eastern shore.", tip: "Watch for kingfishers on the dead hemlocks." }
+            ],
+            wildlifePins: [
+              { id: "hw-king", speciesId: "belted-kingfisher", x: 20, y: 24 },
+              { id: "hw-otter", speciesId: "river-otter", x: 80, y: 74 }
+            ]
+          }
+        ]
+      }
+    };
+
+    // __EMBEDDED_CONFIG__
+    let LODGE_CONFIG = {"id":"alder","name":"Alder Creek Lodge","subtitle":"Porcupine Mountains, MI — QR Property & Trail Explorer","mapData":{"lake":{"cx":196,"cy":74,"rx":68,"ry":25,"label":"Mirror Lake","labelX":204,"labelY":78},"creekPath":"M 140 84 Q 148 112 140 136 Q 124 166 78 206","creekLabel":{"text":"Alder Creek","x":86,"y":168},"meadowPath":"M 225 205 Q 222 175 215 145","leftBranchPath":"M 215 145 Q 178 138 148 124 Q 134 106 140 82","bridge":{"x":148,"y":124,"angle":-32,"label":"Cedar Footbridge","labelX":88,"labelY":122},"rightLoopPath":"M 215 145 Q 298 148 344 108 Q 374 62 316 32 Q 242 16 155 28","rightLoopLabel":{"text":"West Ridge Trail Loop","x":332,"y":140},"ridgeLandmark":{"x":155,"y":28,"label":"West Ridge (1,958 ft)","labelX":155,"labelY":14,"targetSceneId":"deck","targetPinId":"west-ridge"}},"scenes":[{"id":"deck","name":"Main Deck Overlook","mapPos":{"x":225,"y":205,"labelDx":0,"labelDy":19},"orientationImage":"","wildlifeImage":"","nightSkyImage":"","orientationPins":[{"id":"west-ridge","label":"West Ridge (1,958 ft)","x":50,"y":29,"kind":"Peak","summary":"Highest forested escarpment visible from the main deck. Best morning alpenglow.","tip":"Accessible via the 2.4-mile West Ridge Trail Loop branching right at the lower fork."},{"id":"pine-saddle","label":"Pine Saddle & Sunset","x":67,"y":32,"kind":"Bearing","summary":"West-northwest gap where summer sunsets drop behind the Superior basin.","tip":"Golden hour hits the deck railing ~35 minutes before official sunset."},{"id":"mirror-lake","label":"Mirror Lake","x":66,"y":42,"kind":"Water","summary":"Spring-fed kettle lake ringed by white birch and hemlocks.","tip":"10-minute gentle walk down the Meadow Path and across Cedar Footbridge."},{"id":"alder-creek","label":"Alder Creek","x":63,"y":54,"kind":"Water","summary":"Cold snowmelt creek winding along the left side of the meadow path into Mirror Lake.","tip":"Follow the sound of riffles from the deck to find the footbridge crossing."},{"id":"meadow-trailhead","label":"Meadow Trailhead","x":58,"y":74,"kind":"Trail Access","summary":"Starts directly below the deck stairs—easy, wide footpath to the Trail Fork.","tip":"Stroller-friendly for the first 0.25 miles to the creek bench."}],"wildlifePins":[{"id":"w-fawn","speciesId":"whitetail-fawn","x":35,"y":63},{"id":"w-eagle","speciesId":"bald-eagle","x":74,"y":16},{"id":"w-fox","speciesId":"red-fox","x":85,"y":75}],"constellations":[{"id":"ursa-major","name":"Ursa Major (Big Dipper)","labelPos":{"x":52,"y":11},"points":[[46,24],[50,20],[53,18],[55,15],[59,17],[58,21],[54,21]],"summary":"Follow the two outer bowl stars upward and right to point straight to Polaris.","tip":"High and clear over Mirror Lake throughout late spring and summer evenings."},{"id":"polaris","name":"Polaris & Little Dipper","labelPos":{"x":70,"y":8},"points":[[66,10],[67,14],[69,17],[71,19]],"summary":"The North Star sits nearly motionless at 46.8° above the northern Michigan horizon.","tip":"Use Red-Light Vision for 10 minutes so the fainter stars of the Little Dipper pop out."},{"id":"cassiopeia","name":"Cassiopeia","labelPos":{"x":38,"y":10},"points":[[33,15],[35,19],[38,16],[40,20],[43,15]],"summary":"Distinctive 'W' shape perched opposite the Big Dipper across the North Star.","tip":"A rich band of the Milky Way sweeps directly behind Cassiopeia on moonless nights."},{"id":"aurora","name":"Aurora Borealis Horizon","labelPos":{"x":57,"y":29},"isAurora":true,"points":[[42,30],[50,28],[58,27],[66,29]],"summary":"Upper Peninsula dark skies allow Northern Lights displays even during moderate Kp 4–5 storms.","tip":"Look for a faint pale-green arc above the ridge—phone night mode reveals colors first."}]},{"id":"fork","name":"Alder Creek Trail Fork","mapPos":{"x":215,"y":145,"labelDx":0,"labelDy":20},"orientationImage":"","wildlifeImage":"","orientationPins":[{"id":"cedar-bridge","label":"Left: Cedar Footbridge (Easy Loop)","x":24,"y":51,"kind":"Junction Left","summary":"Crosses Alder Creek on a wide cedar bridge and winds flatly to Mirror Lake Dock (0.4 mi).","tip":"Best choice for kids, morning coffee walks, and birdwatching."},{"id":"signpost","label":"Trail Junction Signpost","x":50,"y":36,"kind":"Orientation","summary":"0.3 miles below the Main Lodge Deck. Cell signal typically drops beyond this point.","tip":"Offline cache keeps this guide available all the way to the lake and ridge."},{"id":"west-ridge-loop","label":"Right: West Ridge Trail Loop (Moderate)","x":68,"y":44,"kind":"Junction Right","summary":"Climbs east through hemlock and boulders, looping around the far side of Mirror Lake to West Ridge (1,958 ft).","tip":"Sturdy shoes recommended after rain; roots and boulders get slick."}],"wildlifePins":[{"id":"w-woodpecker","speciesId":"pileated-woodpecker","x":15,"y":38},{"id":"w-chipmunk","speciesId":"eastern-chipmunk","x":67,"y":81},{"id":"w-porcupine","speciesId":"porcupine","x":84,"y":75}]},{"id":"shoreline","name":"Mirror Lake & Creek Bend","mapPos":{"x":140,"y":82,"labelDx":-42,"labelDy":-14},"orientationImage":"","wildlifeImage":"","orientationPins":[{"id":"boat-dock","label":"Cedar Boat Dock","x":24,"y":60,"kind":"Amenity","summary":"Guest kayaks, canoes, and life vests are racked just behind the birch grove on the left.","tip":"Morning water is glassiest before 9:30 a.m."},{"id":"escarpment","label":"Far Shore Escarpment","x":37,"y":31,"kind":"Landmark","summary":"Basalt bluff rising across the north basin of Mirror Lake.","tip":"Great acoustic echo spot—listen for loons calling from this cove."},{"id":"swim-cove","label":"Mirror Lake Swim Cove","x":50,"y":46,"kind":"Water","summary":"Sandy-pebble entry just past the dock pilings; gradual depth out to 8 feet.","tip":"Water stays brisk early in the season; warm afternoons peak in July–August."},{"id":"creek-mouth","label":"Alder Creek Mouth","x":56,"y":74,"kind":"Habitat","summary":"Cool inflow creates an oxygen-rich eddy favored by minnows, kingfishers, and otters.","tip":"Step quietly onto the mossy bank for the best wildlife viewing."}],"wildlifePins":[{"id":"w-kingfisher","speciesId":"belted-kingfisher","x":19,"y":22},{"id":"w-loon","speciesId":"common-loon","x":60,"y":75},{"id":"w-otter","speciesId":"river-otter","x":83,"y":74}]}]};
+
+    const state = {
+      mode: "orientation", // orientation | wildlife | night
+      sceneId: "deck",
+      selectedId: null,
+      pulsePinId: null,
+      skyView: "full", // full | lines | pure
+      redVision: false,
+      calibrate: false,
+      foundSpecies: new Set()
+    };
+
+    const els = {
+      lodgeTitle: document.getElementById("lodgeTitle"),
+      lodgeSubtitle: document.getElementById("lodgeSubtitle"),
+      modeTabs: document.getElementById("modeTabs"),
+      stopTabs: document.getElementById("stopTabs"),
+      viewerShell: document.getElementById("viewerShell"),
+      viewport: document.getElementById("viewport"),
+      panoStage: document.getElementById("panoStage"),
+      panoImg: document.getElementById("panoImg"),
+      skySvg: document.getElementById("skySvg"),
+      overlayLayer: document.getElementById("overlayLayer"),
+      activeSlotBadge: document.getElementById("activeSlotBadge"),
+      nightControls: document.getElementById("nightControls"),
+      coordBadge: document.getElementById("coordBadge"),
+      panThumb: document.getElementById("panThumb"),
+      detailCategory: document.getElementById("detailCategory"),
+      detailTitle: document.getElementById("detailTitle"),
+      detailBody: document.getElementById("detailBody"),
+      detailActions: document.getElementById("detailActions"),
+      trailMapSvg: document.getElementById("trailMapSvg"),
+      checklistCount: document.getElementById("checklistCount"),
+      checklistGrid: document.getElementById("checklistGrid"),
+      drawerBackdrop: document.getElementById("drawerBackdrop"),
+      slotManager: document.getElementById("slotManager"),
+      quickFileInput: document.getElementById("quickFileInput"),
+      calibrateBtn: document.getElementById("calibrateBtn"),
+      toast: document.getElementById("toast")
+    };
+
+    function showToast(msg) {
+      els.toast.textContent = msg;
+      els.toast.classList.remove("opacity-0", "translate-y-2");
+      els.toast.classList.add("opacity-100", "translate-y-0");
+      clearTimeout(showToast._t);
+      showToast._t = setTimeout(() => {
+        els.toast.classList.add("opacity-0", "translate-y-2");
+        els.toast.classList.remove("opacity-100", "translate-y-0");
+      }, 2500);
+    }
+
+    function getScene(id = state.sceneId) {
+      return LODGE_CONFIG.scenes.find(s => s.id === id) || LODGE_CONFIG.scenes[0];
+    }
+
+    function getActiveSlotKey() {
+      if (state.mode === "night") return "nightSkyImage";
+      if (state.mode === "wildlife") return "wildlifeImage";
+      return "orientationImage";
+    }
+
+    function getSlotImage(scene, slotKey) {
+      if (scene[slotKey]) return scene[slotKey];
+      if (slotKey === "nightSkyImage") return makeFallbackSvg(scene.name + " — Night Sky", "#050914", "#0f1e38", "#0b1a16", "#22c55e");
+      if (slotKey === "wildlifeImage") return makeFallbackSvg(scene.name + " — Wildlife & Kids Art", "#bae6fd", "#fef3c7", "#4d7c4f", "#84cc16");
+      return makeFallbackSvg(scene.name + " — Orientation Photo", "#93c5fd", "#dbeafe", "#2f4f3e", "#3f6212");
+    }
+
+    // Synthesized Web Audio nature sound cues (no external audio URLs)
+    function playWildlifeSound(kind) {
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const now = ctx.currentTime;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+
+        if (kind === "loon") {
+          osc.type = "sine";
+          osc.frequency.setValueAtTime(520, now);
+          osc.frequency.exponentialRampToValueAtTime(780, now + 0.35);
+          osc.frequency.exponentialRampToValueAtTime(460, now + 1.0);
+          gain.gain.setValueAtTime(0.001, now);
+          gain.gain.exponentialRampToValueAtTime(0.18, now + 0.15);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 1.05);
+          osc.start(now); osc.stop(now + 1.1);
+        } else if (kind === "woodpecker") {
+          osc.type = "triangle";
+          osc.frequency.setValueAtTime(160, now);
+          gain.gain.setValueAtTime(0.001, now);
+          for (let i = 0; i < 6; i++) {
+            gain.gain.setValueAtTime(0.22, now + i * 0.08);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.08 + 0.05);
+          }
+          osc.start(now); osc.stop(now + 0.55);
+        } else {
+          osc.type = "sine";
+          osc.frequency.setValueAtTime(900, now);
+          osc.frequency.exponentialRampToValueAtTime(1350, now + 0.12);
+          osc.frequency.exponentialRampToValueAtTime(750, now + 0.32);
+          gain.gain.setValueAtTime(0.14, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+          osc.start(now); osc.stop(now + 0.38);
+        }
+      } catch (e) {
+        showToast("Audio unavailable in this browser");
+      }
+    }
+
+    function updateBodyTheme() {
+      document.body.classList.toggle("mode-night", state.mode === "night");
+      document.body.classList.toggle("red-vision", state.mode === "night" && state.redVision);
+    }
+
+    function syncModeTabs() {
+      els.modeTabs.querySelectorAll("button").forEach(b => {
+        const active = b.dataset.mode === state.mode;
+        b.style.backgroundColor = active ? "var(--surface)" : "transparent";
+        b.style.color = active ? "var(--text)" : "var(--muted)";
+      });
+    }
+
+    function renderStopTabs() {
+      els.stopTabs.innerHTML = "";
+      LODGE_CONFIG.scenes.forEach(scene => {
+        if (state.mode === "night" && scene.id !== "deck") return;
+        const active = scene.id === state.sceneId;
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "px-3 py-1.5 rounded-full text-xs font-semibold transition cursor-pointer";
+        btn.style.backgroundColor = active ? "var(--accent)" : "var(--surface)";
+        btn.style.color = active ? (state.mode === "night" ? "#08121f" : "#ffffff") : "var(--text)";
+        btn.style.border = "1px solid var(--border)";
+        btn.textContent = scene.name;
+        btn.onclick = () => {
+          state.sceneId = scene.id;
+          state.selectedId = null;
+          state.pulsePinId = null;
+          renderAll();
+        };
+        els.stopTabs.appendChild(btn);
+      });
+    }
+
+    function renderNightControls() {
+      els.nightControls.innerHTML = "";
+      if (state.mode !== "night") return;
+
+      const labels = { full: "Lines & Names", lines: "Lines Only", pure: "Pure Sky" };
+      const order = ["full", "lines", "pure"];
+      const skyBtn = document.createElement("button");
+      skyBtn.type = "button";
+      skyBtn.className = "px-3 py-1 rounded-full text-xs font-semibold backdrop-blur-md cursor-pointer";
+      skyBtn.style.cssText = "background: rgba(11,18,32,0.85); color: var(--text); border: 1px solid var(--border);";
+      skyBtn.textContent = "Sky View: " + labels[state.skyView];
+      skyBtn.onclick = () => {
+        state.skyView = order[(order.indexOf(state.skyView) + 1) % order.length];
+        renderViewer();
+      };
+
+      const redBtn = document.createElement("button");
+      redBtn.type = "button";
+      redBtn.className = "px-3 py-1 rounded-full text-xs font-semibold backdrop-blur-md cursor-pointer";
+      redBtn.style.cssText = "background: rgba(11,18,32,0.85); color: var(--text); border: 1px solid var(--border);";
+      redBtn.textContent = state.redVision ? "Red-Light: ON" : "Red-Light: OFF";
+      redBtn.onclick = () => {
+        state.redVision = !state.redVision;
+        updateBodyTheme();
+        renderViewer();
+      };
+
+      els.nightControls.append(skyBtn, redBtn);
+    }
+
+    function attachDragCalibration(el, coordObj, label) {
+      el.addEventListener("pointerdown", e => {
+        if (!state.calibrate) return;
+        e.stopPropagation();
+        e.preventDefault();
+        el.classList.add("dragging");
+        el.setPointerCapture(e.pointerId);
+
+        const move = ev => {
+          const rect = els.panoStage.getBoundingClientRect();
+          const x = Math.max(2, Math.min(98, ((ev.clientX - rect.left) / rect.width) * 100));
+          const y = Math.max(4, Math.min(96, ((ev.clientY - rect.top) / rect.height) * 100));
+          coordObj.x = Math.round(x * 10) / 10;
+          coordObj.y = Math.round(y * 10) / 10;
+          el.style.left = coordObj.x + "%";
+          el.style.top = coordObj.y + "%";
+          els.coordBadge.textContent = `${label} → x: ${coordObj.x}%, y: ${coordObj.y}%`;
+        };
+
+        const up = () => {
+          el.classList.remove("dragging");
+          el.removeEventListener("pointermove", move);
+          el.removeEventListener("pointerup", up);
+        };
+
+        el.addEventListener("pointermove", move);
+        el.addEventListener("pointerup", up);
+      });
+    }
+
+    function panToPercent(xPercent) {
+      const maxScroll = els.viewport.scrollWidth - els.viewport.clientWidth;
+      if (maxScroll <= 0) return;
+      const target = (xPercent / 100) * els.viewport.scrollWidth - els.viewport.clientWidth / 2;
+      els.viewport.scrollTo({ left: Math.max(0, Math.min(maxScroll, target)), behavior: "smooth" });
+    }
+
+    function renderViewer() {
+      if (state.mode === "night") state.sceneId = "deck";
+      const scene = getScene();
+      const slotKey = getActiveSlotKey();
+      const modeNames = { orientation: "Orientation Photo", wildlife: "Wildlife & Kids Art", night: "Night Sky" };
+
+      els.activeSlotBadge.textContent = `${scene.name} · ${modeNames[state.mode]}`;
+      els.activeSlotBadge.style.background = state.mode === "night" ? "rgba(11,18,32,0.85)" : "rgba(255,255,255,0.9)";
+      els.activeSlotBadge.style.color = state.mode === "night" ? "var(--text)" : "#1f3328";
+
+      els.panoImg.src = getSlotImage(scene, slotKey);
+      els.overlayLayer.innerHTML = "";
+      els.skySvg.innerHTML = "";
+      els.coordBadge.classList.toggle("hidden", !state.calibrate);
+      renderNightControls();
+
+      if (state.mode === "orientation") {
+        (scene.orientationPins || []).forEach(pin => {
+          const el = document.createElement("div");
+          const shouldPulse = state.pulsePinId === pin.id;
+          el.className = "ori-pin" + (state.selectedId === pin.id ? " selected" : "") + (shouldPulse ? " pulse" : "");
+          el.style.left = pin.x + "%";
+          el.style.top = pin.y + "%";
+          el.innerHTML = `<div class="ori-label">${pin.label}</div><div class="ori-stem"></div><div class="ori-dot"></div>`;
+          el.onclick = e => {
+            if (state.calibrate) return;
+            e.stopPropagation();
+            state.selectedId = pin.id;
+            state.pulsePinId = null;
+            renderViewer();
+            renderDetail();
+            renderMap();
+          };
+          attachDragCalibration(el, pin, pin.label);
+          els.overlayLayer.appendChild(el);
+        });
+      }
+
+      if (state.mode === "wildlife") {
+        (scene.wildlifePins || []).forEach(pin => {
+          const sp = WILDLIFE_LIBRARY[pin.speciesId];
+          if (!sp) return;
+          const found = state.foundSpecies.has(pin.speciesId);
+          const el = document.createElement("div");
+          el.className = "wild-pin" + (found ? " found" : "") + (state.selectedId === pin.id ? " selected" : "");
+          el.style.left = pin.x + "%";
+          el.style.top = pin.y + "%";
+          el.innerHTML = `<div class="wild-ring"></div><div class="wild-tag">${found ? "✓ " : ""}${sp.name}</div>`;
+          el.onclick = e => {
+            if (state.calibrate) return;
+            e.stopPropagation();
+            state.selectedId = pin.id;
+            renderViewer();
+            renderDetail();
+          };
+          attachDragCalibration(el, pin, sp.name);
+          els.overlayLayer.appendChild(el);
+        });
+      }
+
+      if (state.mode === "night" && state.skyView !== "pure") {
+        const stroke = state.redVision ? "rgba(255, 110, 110, 0.72)" : "rgba(186, 230, 253, 0.78)";
+        const auroraStroke = state.redVision ? "rgba(255, 90, 90, 0.65)" : "rgba(110, 231, 183, 0.8)";
+
+        (scene.constellations || []).forEach(c => {
+          const pts = c.points.map(p => p.join(",")).join(" ");
+          const poly = document.createElementNS("http://www.w3.org/2000/svg", "polyline");
+          poly.setAttribute("points", pts);
+          poly.setAttribute("fill", "none");
+          poly.setAttribute("stroke", c.isAurora ? auroraStroke : stroke);
+          poly.setAttribute("stroke-width", c.isAurora ? "0.45" : "0.22");
+          if (c.isAurora) poly.setAttribute("stroke-dasharray", "1.2 0.8");
+          els.skySvg.appendChild(poly);
+
+          if (!c.isAurora) {
+            c.points.forEach(([sx, sy]) => {
+              const dot = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+              dot.setAttribute("cx", sx);
+              dot.setAttribute("cy", sy);
+              dot.setAttribute("r", "0.42");
+              dot.setAttribute("fill", state.redVision ? "#ff9999" : "#ffffff");
+              els.skySvg.appendChild(dot);
+            });
+          }
+
+          if (state.skyView === "full") {
+            const lbl = document.createElement("div");
+            lbl.className = "sky-label" + (state.selectedId === c.id ? " selected" : "");
+            lbl.style.left = c.labelPos.x + "%";
+            lbl.style.top = c.labelPos.y + "%";
+            lbl.textContent = c.name;
+            lbl.onclick = e => {
+              if (state.calibrate) return;
+              e.stopPropagation();
+              state.selectedId = c.id;
+              renderViewer();
+              renderDetail();
+            };
+            attachDragCalibration(lbl, c.labelPos, c.name);
+            els.overlayLayer.appendChild(lbl);
+          }
+        });
+      }
+    }
+
+    function renderDetail() {
+      const scene = getScene();
+      els.detailActions.innerHTML = "";
+
+      if (state.mode === "orientation") {
+        const pin = (scene.orientationPins || []).find(p => p.id === state.selectedId) || scene.orientationPins?.[0];
+        if (!pin) return;
+        els.detailCategory.textContent = `${scene.name} · ${pin.kind}`;
+        els.detailTitle.textContent = pin.label;
+        els.detailBody.innerHTML = `<p>${pin.summary}</p><div class="mt-2.5 p-3 rounded-xl surface-soft border-l-4 text-xs sm:text-sm" style="border-left-color: var(--accent);"><strong>Guest Tip:</strong> ${pin.tip}</div>`;
+      } else if (state.mode === "wildlife") {
+        const pin = (scene.wildlifePins || []).find(p => p.id === state.selectedId) || scene.wildlifePins?.[0];
+        if (!pin) return;
+        const sp = WILDLIFE_LIBRARY[pin.speciesId];
+        const found = state.foundSpecies.has(pin.speciesId);
+        els.detailCategory.textContent = `Wildlife & Kids · ${sp.habitat}`;
+        els.detailTitle.textContent = `${sp.emoji} ${sp.name}`;
+        els.detailBody.innerHTML = `<p>${sp.fact}</p><div class="mt-2.5 p-3 rounded-xl surface-soft border-l-4 text-xs sm:text-sm" style="border-left-color: var(--accent);"><strong>Where to Look:</strong> ${sp.tip}</div>`;
+
+        const soundBtn = document.createElement("button");
+        soundBtn.type = "button";
+        soundBtn.className = "px-3.5 py-2 rounded-full text-xs font-semibold surface-soft hover:opacity-85 cursor-pointer";
+        soundBtn.textContent = "🔊 Play Call";
+        soundBtn.onclick = () => playWildlifeSound(sp.sound);
+
+        const stampBtn = document.createElement("button");
+        stampBtn.type = "button";
+        stampBtn.className = "px-3.5 py-2 rounded-full text-xs font-semibold text-white hover:opacity-90 cursor-pointer";
+        stampBtn.style.backgroundColor = found ? "#10b981" : "var(--accent)";
+        stampBtn.textContent = found ? "✓ Badge Collected" : "🐾 Stamp Explorer Badge";
+        stampBtn.onclick = () => {
+          if (found) state.foundSpecies.delete(pin.speciesId);
+          else state.foundSpecies.add(pin.speciesId);
+          renderAll();
+        };
+
+        els.detailActions.append(soundBtn, stampBtn);
+      } else {
+        const c = (scene.constellations || []).find(item => item.id === state.selectedId) || scene.constellations?.[0];
+        if (!c) return;
+        els.detailCategory.textContent = "Night Sky Stargazing";
+        els.detailTitle.textContent = `✨ ${c.name}`;
+        els.detailBody.innerHTML = `<p>${c.summary}</p><div class="mt-2.5 p-3 rounded-xl surface-soft border-l-4 text-xs sm:text-sm" style="border-left-color: var(--accent);"><strong>Viewing Tip:</strong> ${c.tip}</div>`;
+      }
+    }
+
+    function renderChecklist() {
+      const allPins = [];
+      LODGE_CONFIG.scenes.forEach(sc => {
+        (sc.wildlifePins || []).forEach(wp => allPins.push({ sceneId: sc.id, pin: wp }));
+      });
+      const uniqueIds = [...new Set(allPins.map(x => x.pin.speciesId))];
+      const foundCount = uniqueIds.filter(id => state.foundSpecies.has(id)).length;
+      els.checklistCount.textContent = `${foundCount} of ${uniqueIds.length} Found`;
+
+      els.checklistGrid.innerHTML = "";
+      allPins.forEach(({ sceneId, pin }) => {
+        const sp = WILDLIFE_LIBRARY[pin.speciesId];
+        if (!sp) return;
+        const found = state.foundSpecies.has(pin.speciesId);
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "px-2.5 py-2 rounded-xl text-xs font-semibold text-left flex items-center gap-1.5 transition cursor-pointer surface-soft";
+        if (found) btn.style.borderColor = "#10b981";
+        btn.innerHTML = `<span>${found ? "✅" : sp.emoji}</span><span class="truncate">${sp.name}</span>`;
+        btn.onclick = () => {
+          state.mode = "wildlife";
+          state.sceneId = sceneId;
+          state.selectedId = pin.id;
+          renderAll();
+          setTimeout(() => panToPercent(pin.x), 60);
+        };
+        els.checklistGrid.appendChild(btn);
+      });
+    }
+
+    // 100% Template-Driven Interactive SVG Trail Map
+    function renderMap() {
+      const isNight = state.mode === "night";
+      const waterFill = isNight ? "#152a45" : "#cfe5ef";
+      const trailStroke = isNight ? "#6ee7b7" : "#a66d3b";
+      const ridgeStroke = isNight ? "#f59e0b" : "#2d5a43";
+      const textFill = isNight ? "#dbeafe" : "#1f3328";
+      const m = LODGE_CONFIG.mapData;
+      const ridge = m.ridgeLandmark;
+      const ridgeActive = state.sceneId === ridge.targetSceneId && state.selectedId === ridge.targetPinId;
+
+      const nodesSvg = LODGE_CONFIG.scenes.map(sc => {
+        const active = sc.id === state.sceneId;
+        const fill = active ? (isNight ? "#6ee7b7" : "#2d5a43") : (isNight ? "#1e293b" : "#ffffff");
+        const stroke = isNight ? "#93c5fd" : "#1f3328";
+        const dx = sc.mapPos.labelDx || 0;
+        const dy = sc.mapPos.labelDy || 20;
+        return `
+          <g class="map-node" data-scene="${sc.id}">
+            <circle cx="${sc.mapPos.x}" cy="${sc.mapPos.y}" r="${active ? 9.5 : 7}" fill="${fill}" stroke="${stroke}" stroke-width="2.5"/>
+            <text x="${sc.mapPos.x + dx}" y="${sc.mapPos.y + dy}" text-anchor="middle" font-size="10" font-weight="700" fill="${textFill}">${sc.name}</text>
+          </g>
+        `;
+      }).join("");
+
+      els.trailMapSvg.innerHTML = `
+        <defs>
+          <marker id="loopArrow" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
+            <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="${ridgeStroke}"/>
+          </marker>
+        </defs>
+
+        <!-- Mirror Lake & Alder Creek (left of meadow path) -->
+        <ellipse cx="${m.lake.cx}" cy="${m.lake.cy}" rx="${m.lake.rx}" ry="${m.lake.ry}" fill="${waterFill}" opacity="0.92"/>
+        <text x="${m.lake.labelX}" y="${m.lake.labelY}" text-anchor="middle" font-size="9.5" font-weight="600" fill="${textFill}" opacity="0.68">${m.lake.label}</text>
+        <path d="${m.creekPath}" fill="none" stroke="${waterFill}" stroke-width="9" stroke-linecap="round"/>
+        <text x="${m.creekLabel.x}" y="${m.creekLabel.y}" text-anchor="middle" font-size="9" font-weight="600" fill="${textFill}" opacity="0.72">${m.creekLabel.text}</text>
+
+        <!-- Meadow Path (Deck -> Fork) & Left Branch (Fork -> Bridge -> Shoreline) -->
+        <path d="${m.meadowPath}" fill="none" stroke="${trailStroke}" stroke-width="3" stroke-dasharray="6 4"/>
+        <path d="${m.leftBranchPath}" fill="none" stroke="${trailStroke}" stroke-width="2.8" stroke-dasharray="5 3.5"/>
+
+        <!-- Cedar Footbridge over Alder Creek -->
+        <g transform="translate(${m.bridge.x}, ${m.bridge.y}) rotate(${m.bridge.angle})">
+          <rect x="-7" y="-4" width="14" height="8" rx="1.5" fill="${isNight ? "#f59e0b" : "#8b5a2b"}" stroke="${isNight ? "#080d17" : "#ffffff"}" stroke-width="1"/>
+          <line x1="-4" y1="-4" x2="-4" y2="4" stroke="${isNight ? "#080d17" : "#ffffff"}" stroke-width="0.8"/>
+          <line x1="0" y1="-4" x2="0" y2="4" stroke="${isNight ? "#080d17" : "#ffffff"}" stroke-width="0.8"/>
+          <line x1="4" y1="-4" x2="4" y2="4" stroke="${isNight ? "#080d17" : "#ffffff"}" stroke-width="0.8"/>
+        </g>
+        <text x="${m.bridge.labelX}" y="${m.bridge.labelY}" text-anchor="middle" font-size="9" font-weight="600" fill="${textFill}" opacity="0.82">${m.bridge.label}</text>
+
+        <!-- Right Branch: West Ridge Trail Loop (heads right, loops north around lake to West Ridge) -->
+        <path d="${m.rightLoopPath}" fill="none" stroke="${ridgeStroke}" stroke-width="2.4" stroke-dasharray="5 4" marker-end="url(#loopArrow)"/>
+        <text x="${m.rightLoopLabel.x}" y="${m.rightLoopLabel.y}" text-anchor="middle" font-size="9.2" font-weight="700" fill="${ridgeStroke}">${m.rightLoopLabel.text}</text>
+
+        <!-- Clickable West Ridge Landmark -->
+        <g class="map-node" id="ridgeLandmarkNode">
+          <circle cx="${ridge.x}" cy="${ridge.y}" r="${ridgeActive ? 8 : 5.5}" fill="${ridgeStroke}" stroke="${isNight ? "#ffffff" : "#f7f5f0"}" stroke-width="2"/>
+          <text x="${ridge.labelX}" y="${ridge.labelY}" text-anchor="middle" font-size="10" font-weight="700" fill="${ridgeStroke}">${ridge.label}</text>
+        </g>
+
+        <!-- Stop Nodes -->
+        ${nodesSvg}
+      `;
+
+      els.trailMapSvg.querySelectorAll(".map-node[data-scene]").forEach(node => {
+        node.onclick = () => {
+          const id = node.getAttribute("data-scene");
+          if (state.mode === "night" && id !== "deck") state.mode = "orientation";
+          state.sceneId = id;
+          state.selectedId = null;
+          state.pulsePinId = null;
+          renderAll();
+        };
+      });
+
+      const ridgeNode = document.getElementById("ridgeLandmarkNode");
+      if (ridgeNode) {
+        ridgeNode.onclick = () => {
+          state.mode = "orientation";
+          state.sceneId = ridge.targetSceneId;
+          state.selectedId = ridge.targetPinId;
+          state.pulsePinId = ridge.targetPinId;
+          renderAll();
+          const targetScene = getScene(ridge.targetSceneId);
+          const targetPin = (targetScene.orientationPins || []).find(p => p.id === ridge.targetPinId);
+          if (targetPin) setTimeout(() => panToPercent(targetPin.x), 60);
+        };
+      }
+    }
+
+    // 7 Separate Photo Slots Manager
+    function renderSlotManager() {
+      const groups = [
+        { title: "1. Orientation Photos (Realistic Daylight)", key: "orientationImage", scenes: LODGE_CONFIG.scenes },
+        { title: "2. Wildlife & Kids Art (Illustrated)", key: "wildlifeImage", scenes: LODGE_CONFIG.scenes },
+        { title: "3. Night Sky Stargazing", key: "nightSkyImage", scenes: LODGE_CONFIG.scenes.filter(s => s.id === "deck") }
+      ];
+
+      els.slotManager.innerHTML = "";
+      groups.forEach(group => {
+        const wrap = document.createElement("div");
+        wrap.innerHTML = `<h3 class="text-[11px] font-bold uppercase tracking-wider mb-2" style="color: var(--cedar);">${group.title}</h3>`;
+
+        group.scenes.forEach(scene => {
+          const row = document.createElement("div");
+          row.className = "p-2.5 rounded-xl surface-soft mb-2 flex items-center gap-3";
+
+          const img = document.createElement("img");
+          img.className = "w-16 h-9 rounded-lg object-cover shrink-0 border";
+          img.style.borderColor = "var(--border)";
+          img.src = getSlotImage(scene, group.key);
+
+          const right = document.createElement("div");
+          right.className = "flex-1 min-w-0 space-y-1.5";
+          right.innerHTML = `<div class="text-xs font-bold truncate">${scene.name}</div>`;
+
+          const urlInput = document.createElement("input");
+          urlInput.className = "w-full px-2 py-1 rounded-lg text-[11px] surface-card outline-none";
+          urlInput.placeholder = "Paste image URL + Enter";
+          urlInput.value = scene[group.key]?.startsWith("http") ? scene[group.key] : "";
+          urlInput.onchange = () => {
+            scene[group.key] = urlInput.value.trim();
+            renderViewer();
+            renderSlotManager();
+            showToast(`Updated: ${scene.name}`);
+          };
+
+          const controls = document.createElement("div");
+          controls.className = "flex items-center gap-1.5";
+
+          const fileInput = document.createElement("input");
+          fileInput.type = "file";
+          fileInput.accept = "image/*";
+          fileInput.className = "hidden";
+          fileInput.onchange = () => {
+            if (fileInput.files?.[0]) applyFileToSlot(fileInput.files[0], scene, group.key);
+          };
+
+          const upBtn = document.createElement("button");
+          upBtn.type = "button";
+          upBtn.className = "px-2.5 py-1 rounded-lg text-[11px] font-semibold surface-card cursor-pointer";
+          upBtn.textContent = "Upload";
+          upBtn.onclick = () => fileInput.click();
+
+          const resetBtn = document.createElement("button");
+          resetBtn.type = "button";
+          resetBtn.className = "px-2.5 py-1 rounded-lg text-[11px] font-semibold surface-card cursor-pointer";
+          resetBtn.textContent = "Reset";
+          resetBtn.onclick = () => {
+            scene[group.key] = "";
+            renderViewer();
+            renderSlotManager();
+          };
+
+          controls.append(upBtn, resetBtn, fileInput);
+          right.append(urlInput, controls);
+          row.append(img, right);
+          wrap.appendChild(row);
+        });
+
+        els.slotManager.appendChild(wrap);
+      });
+    }
+
+    function applyFileToSlot(file, scene, slotKey) {
+      const reader = new FileReader();
+      reader.onload = () => {
+        scene[slotKey] = reader.result;
+        renderViewer();
+        if (!els.drawerBackdrop.classList.contains("hidden")) renderSlotManager();
+        const labelMap = { orientationImage: "Orientation Photo", wildlifeImage: "Wildlife Art", nightSkyImage: "Night Sky" };
+        showToast(`Updated: ${scene.name} — ${labelMap[slotKey]}`);
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function renderAll() {
+      els.lodgeTitle.textContent = LODGE_CONFIG.name;
+      els.lodgeSubtitle.textContent = LODGE_CONFIG.subtitle;
+      updateBodyTheme();
+      syncModeTabs();
+      renderStopTabs();
+      renderViewer();
+      renderDetail();
+      renderChecklist();
+      renderMap();
+    }
+
+    // Mode Tabs
+    els.modeTabs.addEventListener("click", e => {
+      const btn = e.target.closest("button[data-mode]");
+      if (!btn) return;
+      state.mode = btn.dataset.mode;
+      if (state.mode === "night") state.sceneId = "deck";
+      state.selectedId = null;
+      state.pulsePinId = null;
+      renderAll();
+    });
+
+    // Horizontal Panning
+    let isPanning = false, startX = 0, startScroll = 0;
+    els.viewport.addEventListener("pointerdown", e => {
+      if (e.target.closest(".ori-pin, .wild-pin, .sky-label")) return;
+      isPanning = true;
+      startX = e.clientX;
+      startScroll = els.viewport.scrollLeft;
+    });
+    window.addEventListener("pointermove", e => {
+      if (!isPanning) return;
+      els.viewport.scrollLeft = startScroll - (e.clientX - startX);
+    });
+    window.addEventListener("pointerup", () => { isPanning = false; });
+
+    function updatePanThumb() {
+      const max = els.viewport.scrollWidth - els.viewport.clientWidth;
+      if (max <= 0) { els.panThumb.style.width = "100%"; els.panThumb.style.marginLeft = "0%"; return; }
+      const ratio = els.viewport.clientWidth / els.viewport.scrollWidth;
+      const pct = els.viewport.scrollLeft / max;
+      const thumbW = Math.max(20, ratio * 100);
+      els.panThumb.style.width = thumbW + "%";
+      els.panThumb.style.marginLeft = (pct * (100 - thumbW)) + "%";
+    }
+    els.viewport.addEventListener("scroll", updatePanThumb);
+    window.addEventListener("resize", updatePanThumb);
+
+    document.getElementById("panLeft").onclick = () => els.viewport.scrollBy({ left: -240, behavior: "smooth" });
+    document.getElementById("panRight").onclick = () => els.viewport.scrollBy({ left: 240, behavior: "smooth" });
+
+    // Upload, Drag-and-Drop, & Clipboard Paste
+    document.getElementById("quickUploadBtn").onclick = () => els.quickFileInput.click();
+    els.quickFileInput.onchange = () => {
+      if (els.quickFileInput.files?.[0]) {
+        applyFileToSlot(els.quickFileInput.files[0], getScene(), getActiveSlotKey());
+        els.quickFileInput.value = "";
+      }
+    };
+
+    els.viewerShell.addEventListener("dragover", e => { e.preventDefault(); els.viewerShell.classList.add("drag-over"); });
+    els.viewerShell.addEventListener("dragleave", () => els.viewerShell.classList.remove("drag-over"));
+    els.viewerShell.addEventListener("drop", e => {
+      e.preventDefault();
+      els.viewerShell.classList.remove("drag-over");
+      const file = e.dataTransfer.files?.[0];
+      if (file && file.type.startsWith("image/")) applyFileToSlot(file, getScene(), getActiveSlotKey());
+    });
+
+    window.addEventListener("paste", e => {
+      const items = e.clipboardData?.items || [];
+      for (const item of items) {
+        if (item.type.startsWith("image/")) {
+          const file = item.getAsFile();
+          if (file) applyFileToSlot(file, getScene(), getActiveSlotKey());
+          break;
+        }
+      }
+    });
+
+    // Calibrate Pins Toggle
+    els.calibrateBtn.onclick = () => {
+      state.calibrate = !state.calibrate;
+      els.calibrateBtn.style.backgroundColor = state.calibrate ? "#d97706" : "var(--surface)";
+      els.calibrateBtn.style.color = state.calibrate ? "#ffffff" : "var(--text)";
+      els.calibrateBtn.textContent = state.calibrate ? "✓ Done Calibrating" : "Calibrate Pins";
+      renderViewer();
+      if (state.calibrate) showToast("Drag any pin, ring, or label on the panorama");
+    };
+
+    // Drawer Controls
+    document.getElementById("drawerBtn").onclick = () => { renderSlotManager(); els.drawerBackdrop.classList.remove("hidden"); };
+    document.getElementById("closeDrawerBtn").onclick = () => els.drawerBackdrop.classList.add("hidden");
+    els.drawerBackdrop.addEventListener("click", e => { if (e.target === els.drawerBackdrop) els.drawerBackdrop.classList.add("hidden"); });
+
+    els.drawerBackdrop.querySelectorAll("[data-preset]").forEach(btn => {
+      btn.onclick = () => {
+        LODGE_CONFIG = JSON.parse(JSON.stringify(PRESETS[btn.dataset.preset]));
+        state.sceneId = "deck";
+        state.selectedId = null;
+        state.pulsePinId = null;
+        renderAll();
+        renderSlotManager();
+        showToast(`Loaded preset: ${LODGE_CONFIG.name}`);
+      };
+    });
+
+    // Copy JSON (iframe-safe execCommand)
+    document.getElementById("copyJsonBtn").onclick = () => {
+      const ta = document.createElement("textarea");
+      ta.value = JSON.stringify(LODGE_CONFIG, null, 2);
+      ta.style.position = "fixed"; ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand("copy");
+        showToast("Copied LODGE_CONFIG JSON to clipboard");
+      } catch {
+        showToast("Copy blocked — use Download Self-Contained HTML");
+      }
+      document.body.removeChild(ta);
+    };
+
+    // Download Self-Contained HTML
+    document.getElementById("exportHtmlBtn").onclick = () => {
+      const raw = "<!DOCTYPE html>\n" + document.documentElement.outerHTML;
+      const serialized = JSON.stringify(LODGE_CONFIG);
+      const baked = raw.replace(
+        /\/\/ __EMBEDDED_CONFIG__[\s\S]*?let LODGE_CONFIG = .*?;/,
+        `// __EMBEDDED_CONFIG__\n    let LODGE_CONFIG = ${serialized};`
+      );
+      const blob = new Blob([baked], { type: "text/html" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = `${LODGE_CONFIG.id || "lodge"}-explorer.html`;
+      a.click();
+      URL.revokeObjectURL(a.href);
+      showToast("Downloaded self-contained HTML");
+    };
+
+    window.addEventListener("load", () => {
+      renderAll();
+      setTimeout(updatePanThumb, 60);
+    });
+  </script>
+
+</body></html>
