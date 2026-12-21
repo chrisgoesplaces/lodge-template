@@ -1,15 +1,11 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%231F3328'/%3E%3Cpath d='M32 10 L46 29 H38 L49 44 H15 L26 29 H18 Z' fill='%23F7F5F0'/%3E%3Cpath d='M13 52 Q24 46 34 52 T51 50' fill='none' stroke='%23D49A6A' stroke-width='4.5' stroke-linecap='round'/%3E%3C/svg%3E" />
-<meta name="theme-color" content="#1F3328" />
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Alder Creek Lodge — QR Property &amp; Trail Explorer</title>
-  <script src="https://cdn.tailwindcss.com"></script>
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <title>Alder Creek Lodge — Property & Trail Explorer</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%231F3328'/%3E%3Cpath d='M32 10 L46 29 H38 L49 44 H15 L26 29 H18 Z' fill='%23F7F5F0'/%3E%3Cpath d='M13 52 Q24 46 34 52 T51 50' fill='none' stroke='%23D49A6A' stroke-width='4.5' stroke-linecap='round'/%3E%3C/svg%3E" />
+  <meta name="theme-color" content="#1F3328" />
   <style>
     :root {
       --bg: #f7f5f0;
@@ -20,17 +16,20 @@
       --accent: #2d5a43;
       --cedar: #a66d3b;
       --border: #ddd5c7;
+      --shadow: 0 8px 24px rgba(31, 51, 40, 0.08);
+      --radius: 14px;
     }
 
     body.mode-night {
-      --bg: #070b14;
-      --surface: #0f1726;
-      --surface-soft: #162136;
+      --bg: #070c16;
+      --surface: #0f1728;
+      --surface-soft: #162138;
       --text: #e8eef9;
       --muted: #93a6c4;
       --accent: #6ee7b7;
       --cedar: #f59e0b;
       --border: #23324d;
+      --shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
     }
 
     body.mode-night.red-vision {
@@ -44,64 +43,353 @@
       --border: #4a1212;
     }
 
-    body.mode-night.red-vision #panoImg {
+    body.mode-night.red-vision .pano-img {
       filter: sepia(100%) hue-rotate(-50deg) saturate(280%) brightness(0.75);
     }
 
+    * { box-sizing: border-box; }
+
     body {
-      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
-      background-color: var(--bg);
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
       color: var(--text);
-      transition: background-color 0.25s ease, color 0.25s ease;
+      transition: background 0.25s ease, color 0.25s ease;
     }
 
-    .surface-card {
-      background-color: var(--surface);
+    /* Hidden Edit Mode Controls */
+    .edit-only { display: none !important; }
+    body.edit-mode .edit-only { display: inline-flex !important; }
+
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      background: color-mix(in srgb, var(--surface) 92%, transparent);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 16px;
+    }
+
+    .header-inner {
+      max-width: 1120px;
+      margin: 0 auto;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .brand-mark {
+      width: 34px;
+      height: 34px;
+      border-radius: 9px;
+      background: #1f3328;
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+    }
+
+    .brand h1 {
+      margin: 0;
+      font-size: 1.05rem;
+      letter-spacing: -0.01em;
+    }
+
+    .brand p {
+      margin: 2px 0 0;
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+
+    .header-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .btn {
       border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      padding: 7px 12px;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.15s ease;
     }
 
-    .surface-soft {
-      background-color: var(--surface-soft);
+    .btn:hover { border-color: var(--accent); }
+
+    .btn.active, .btn.primary {
+      background: var(--accent);
+      color: #fff;
+      border-color: var(--accent);
+    }
+
+    body.mode-night .btn.active,
+    body.mode-night .btn.primary { color: #08121f; }
+    body.mode-night.red-vision .btn.active,
+    body.mode-night.red-vision .btn.primary { color: #190404; }
+
+    .btn.calibrate-on {
+      background: #d97706;
+      color: #fff;
+      border-color: #d97706;
+    }
+
+    main {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 16px;
+      display: grid;
+      gap: 16px;
+    }
+
+    .controls-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .segmented {
+      display: inline-flex;
+      background: var(--surface-soft);
+      padding: 4px;
+      border-radius: 999px;
       border: 1px solid var(--border);
+      gap: 4px;
     }
 
-    .text-muted { color: var(--muted); }
+    .segmented button {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      padding: 7px 14px;
+      border-radius: 999px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
 
-    /* Panorama Viewport: 1D horizontal in daytime, 2D zenith dome in Night Sky */
-    #viewport {
+    .segmented button.active {
+      background: var(--surface);
+      color: var(--text);
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
+    }
+
+    .stop-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    /* Viewer Shell + Slim Status Bar Above Viewport */
+    .viewer-shell {
+      position: relative;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+      box-shadow: var(--shadow);
+    }
+
+    .viewer-shell.drag-over {
+      outline: 3px dashed var(--accent);
+      outline-offset: -4px;
+    }
+
+    .viewer-status-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 9px 14px;
+      background: var(--surface-soft);
+      border-bottom: 1px solid var(--border);
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--muted);
+    }
+
+    .status-title {
+      color: var(--text);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .status-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .status-pill-btn {
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.74rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .status-pill-btn:hover { border-color: var(--accent); }
+
+    /* Sky Search Quick-Find Bar (Night Mode Only) */
+    .sky-search-bar {
+      display: none;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 14px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+    }
+
+    body.mode-night .sky-search-bar { display: flex; }
+
+    .sky-search-input {
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      border-radius: 999px;
+      padding: 5px 12px;
+      font-size: 0.78rem;
+      width: 170px;
+      outline: none;
+    }
+
+    .sky-search-input:focus { border-color: var(--accent); }
+
+    .sky-chip {
+      border: 1px solid var(--border);
+      background: var(--surface-soft);
+      color: var(--text);
+      border-radius: 999px;
+      padding: 4px 10px;
+      font-size: 0.73rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .sky-chip.active, .sky-chip:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    .viewer-wrap {
+      position: relative;
+    }
+
+    .viewer-viewport {
       position: relative;
       width: 100%;
-      height: clamp(290px, 48vh, 460px);
+      height: clamp(300px, 50vh, 480px);
       overflow-x: auto;
       overflow-y: hidden;
       cursor: grab;
       scrollbar-width: none;
-      -webkit-overflow-scrolling: touch;
       user-select: none;
+      -webkit-overflow-scrolling: touch;
     }
-    #viewport.night-2d {
-      height: clamp(340px, 56vh, 520px);
-      overflow: auto;
-    }
-    #viewport::-webkit-scrollbar { display: none; }
-    #viewport:active { cursor: grabbing; }
 
-    #panoStage {
+    body.mode-night .viewer-viewport {
+      overflow-y: auto;
+    }
+
+    .viewer-viewport::-webkit-scrollbar { display: none; }
+    .viewer-viewport:active { cursor: grabbing; }
+
+    .pano-stage {
       position: relative;
       height: 100%;
       aspect-ratio: 21 / 9;
       min-width: 100%;
     }
 
-    #viewport.night-2d #panoStage {
-      height: 155%;
-      aspect-ratio: 16 / 9;
-      min-width: 165%;
+    body.mode-night .pano-stage {
+      height: 128%;
+      min-height: 460px;
     }
 
-    .drag-over {
-      outline: 3px dashed var(--accent);
-      outline-offset: -4px;
+    .pano-img {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+      pointer-events: none;
+      transition: opacity 0.25s ease;
+    }
+
+    .overlay-layer {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+    }
+
+    .overlay-layer > * { pointer-events: auto; }
+
+    .pan-arrow {
+      position: absolute;
+      top: 50%;
+      transform: translateY(-50%);
+      z-index: 12;
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      border: 1px solid rgba(255, 255, 255, 0.35);
+      background: rgba(20, 32, 26, 0.65);
+      color: #fff;
+      font-size: 1.05rem;
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+    }
+
+    .pan-arrow.left { left: 10px; }
+    .pan-arrow.right { right: 10px; }
+
+    .pan-bar-wrap {
+      position: absolute;
+      bottom: 10px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 12;
+      width: 120px;
+      height: 5px;
+      border-radius: 999px;
+      background: rgba(0, 0, 0, 0.38);
+      overflow: hidden;
+      pointer-events: none;
+    }
+
+    .pan-bar-thumb {
+      height: 100%;
+      width: 40%;
+      background: rgba(255, 255, 255, 0.9);
+      border-radius: 999px;
     }
 
     /* Orientation Hairline Pins */
@@ -112,489 +400,629 @@
       display: flex;
       flex-direction: column;
       align-items: center;
-      z-index: 10;
+      z-index: 6;
     }
-    .ori-pin.dragging { z-index: 30; }
+
+    .ori-pin.dragging { z-index: 25; }
+
     .ori-label {
       background: rgba(247, 245, 240, 0.94);
       color: #1f3328;
-      border: 1px solid rgba(31, 51, 40, 0.24);
+      border: 1px solid rgba(31, 51, 40, 0.25);
       padding: 4px 10px;
-      border-radius: 9999px;
+      border-radius: 999px;
       font-size: 0.74rem;
       font-weight: 700;
       white-space: nowrap;
       box-shadow: 0 3px 10px rgba(0, 0, 0, 0.16);
-      transition: transform 0.15s ease, background-color 0.15s ease;
+      transition: transform 0.15s ease, background 0.15s ease;
     }
+
     .ori-pin.selected .ori-label,
     .ori-pin:hover .ori-label {
       background: #1f3328;
-      color: #ffffff;
+      color: #fff;
       transform: translateY(-2px);
     }
+
     .ori-stem {
       width: 1.5px;
-      height: 22px;
+      height: 24px;
       background: rgba(255, 255, 255, 0.92);
-      box-shadow: 0 0 4px rgba(0, 0, 0, 0.45);
+      box-shadow: 0 0 4px rgba(0, 0, 0, 0.5);
     }
+
     .ori-dot {
       width: 9px;
       height: 9px;
-      border-radius: 9999px;
-      background: #ffffff;
+      border-radius: 50%;
+      background: #fff;
       border: 2px solid #1f3328;
       box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.45);
     }
+
     .ori-pin.pulse .ori-dot {
-      animation: pinPulse 0.9s ease-out 2;
+      animation: pinPulse 1s ease-out 2;
     }
+
     @keyframes pinPulse {
       0% { box-shadow: 0 0 0 0 rgba(166, 109, 59, 0.95); }
       100% { box-shadow: 0 0 0 18px rgba(166, 109, 59, 0); }
     }
 
-    /* Wildlife Unobstructed Translucent Target Rings with Directional Tags */
+    /* Wildlife Unobstructed Target Rings */
     .wild-pin {
       position: absolute;
       transform: translate(-50%, -50%);
       cursor: pointer;
-      z-index: 12;
+      z-index: 7;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
     }
-    .wild-pin.dragging { z-index: 30; }
+
+    .wild-pin.tag-right {
+      flex-direction: row;
+      gap: 8px;
+    }
+
+    .wild-pin.tag-left {
+      flex-direction: row-reverse;
+      gap: 8px;
+    }
+
     .wild-ring {
       width: 56px;
       height: 56px;
-      border-radius: 9999px;
+      border-radius: 50%;
       border: 2.5px solid rgba(255, 255, 255, 0.92);
       background: rgba(255, 255, 255, 0.05);
       box-shadow: 0 0 0 4px rgba(245, 158, 11, 0.28), inset 0 0 10px rgba(255, 255, 255, 0.14);
       animation: wildPulse 2.2s infinite;
-      transition: transform 0.2s ease, border-color 0.2s ease;
+      transition: all 0.2s ease;
+      flex-shrink: 0;
     }
+
     .wild-pin.found .wild-ring {
       border-color: #10b981;
       box-shadow: 0 0 0 4px rgba(16, 185, 129, 0.28);
       animation: none;
     }
+
     .wild-pin.selected .wild-ring,
     .wild-pin:hover .wild-ring {
       transform: scale(1.08);
       border-color: #fbbf24;
     }
+
     @keyframes wildPulse {
       0%, 100% { box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.35); }
-      50% { box-shadow: 0 0 0 11px rgba(245, 158, 11, 0.04); }
+      50% { box-shadow: 0 0 0 11px rgba(245, 158, 11, 0.05); }
     }
+
     .wild-tag {
-      position: absolute;
-      background: rgba(24, 38, 30, 0.9);
-      color: #ffffff;
+      margin-top: 6px;
+      background: rgba(24, 38, 30, 0.88);
+      color: #fff;
       padding: 3px 9px;
-      border-radius: 9999px;
+      border-radius: 999px;
       font-size: 0.72rem;
       font-weight: 700;
       white-space: nowrap;
       border: 1px solid rgba(255, 255, 255, 0.25);
       backdrop-filter: blur(4px);
-      pointer-events: auto;
     }
-    .wild-pin.tag-bottom .wild-tag {
-      top: calc(100% + 6px);
-      left: 50%;
-      transform: translateX(-50%);
-    }
-    .wild-pin.tag-right .wild-tag {
-      left: calc(100% + 8px);
-      top: 50%;
-      transform: translateY(-50%);
-    }
+
+    .wild-pin.tag-right .wild-tag,
     .wild-pin.tag-left .wild-tag {
-      right: calc(100% + 8px);
-      top: 50%;
-      transform: translateY(-50%);
+      margin-top: 0;
     }
+
     .wild-pin.found .wild-tag {
-      background: rgba(6, 95, 70, 0.94);
+      background: rgba(6, 95, 70, 0.92);
       border-color: #34d399;
     }
 
-    /* Night Sky Offset Labels & Cardinal Markers */
+    /* Night Sky SVG Overlay & Cardinal Markers */
+    .sky-svg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+    }
+
     .sky-label {
       position: absolute;
       transform: translate(-50%, -50%);
-      background: rgba(11, 18, 34, 0.78);
+      background: rgba(11, 18, 34, 0.74);
       color: #dbeafe;
-      border: 1px solid rgba(147, 197, 253, 0.38);
-      padding: 3px 10px;
-      border-radius: 9999px;
+      border: 1px solid rgba(147, 197, 253, 0.35);
+      padding: 3px 9px;
+      border-radius: 999px;
       font-size: 0.72rem;
       font-weight: 600;
       white-space: nowrap;
       cursor: pointer;
       backdrop-filter: blur(4px);
-      z-index: 14;
-      transition: transform 0.15s ease, border-color 0.15s ease;
     }
-    .sky-label.dragging { z-index: 30; }
-    .sky-label.selected {
-      border-color: var(--accent);
-      color: var(--accent);
-      transform: translate(-50%, -50%) scale(1.06);
-      box-shadow: 0 0 12px rgba(110, 231, 183, 0.35);
-    }
+
     body.mode-night.red-vision .sky-label {
-      background: rgba(30, 4, 4, 0.85);
+      background: rgba(30, 4, 4, 0.82);
       color: #ff9999;
       border-color: rgba(255, 90, 90, 0.45);
     }
 
-    .cardinal-marker {
+    .sky-label.selected {
+      border-color: var(--accent);
+      color: var(--accent);
+      box-shadow: 0 0 12px rgba(110, 231, 183, 0.35);
+    }
+
+    .cardinal-mark {
       position: absolute;
-      bottom: 6px;
+      bottom: 8px;
       transform: translateX(-50%);
       font-size: 0.68rem;
       font-weight: 700;
       letter-spacing: 0.08em;
-      color: rgba(219, 234, 254, 0.72);
-      background: rgba(7, 11, 20, 0.55);
+      color: rgba(226, 232, 240, 0.72);
+      background: rgba(7, 12, 22, 0.55);
       padding: 2px 7px;
-      border-radius: 9999px;
-      border: 1px solid rgba(147, 197, 253, 0.2);
+      border-radius: 999px;
       pointer-events: none;
-      z-index: 11;
     }
-    body.mode-night.red-vision .cardinal-marker {
-      color: rgba(255, 130, 130, 0.8);
-      border-color: rgba(255, 90, 90, 0.28);
+
+    .coord-badge {
+      position: absolute;
+      bottom: 12px;
+      left: 12px;
+      z-index: 15;
+      background: rgba(217, 119, 6, 0.95);
+      color: #fff;
+      padding: 5px 10px;
+      border-radius: 8px;
+      font-size: 0.75rem;
+      font-weight: 700;
+      display: none;
+    }
+
+    /* Lower Grid: Info Card + Map */
+    .lower-grid {
+      display: grid;
+      grid-template-columns: 1.15fr 1fr;
+      gap: 16px;
+    }
+
+    @media (max-width: 820px) {
+      .lower-grid { grid-template-columns: 1fr; }
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      box-shadow: var(--shadow);
+    }
+
+    .card h2 {
+      margin: 0 0 8px;
+      font-size: 1rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .meta-tag {
+      font-size: 0.72rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--cedar);
+    }
+
+    .detail-body p {
+      margin: 8px 0;
+      font-size: 0.9rem;
+      line-height: 1.5;
+      color: var(--muted);
+    }
+
+    .tip-box {
+      background: var(--surface-soft);
+      border-left: 3px solid var(--accent);
+      padding: 10px 12px;
+      border-radius: 8px;
+      font-size: 0.84rem;
+      margin: 10px 0;
+    }
+
+    .action-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 12px;
+    }
+
+    /* Checklist */
+    .checklist-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    .check-chip {
+      border: 1px solid var(--border);
+      background: var(--surface-soft);
+      color: var(--text);
+      border-radius: 10px;
+      padding: 8px 10px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      text-align: left;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .check-chip.found {
+      border-color: #10b981;
+      background: color-mix(in srgb, #10b981 14%, var(--surface));
+    }
+
+    /* SVG Trail Map */
+    .trail-map-svg {
+      width: 100%;
+      height: auto;
+      display: block;
+      border-radius: 10px;
+      background: var(--surface-soft);
+      border: 1px solid var(--border);
     }
 
     .map-node { cursor: pointer; }
+    .map-node circle { transition: r 0.15s ease; }
+    .map-node:hover circle { r: 9.5; }
+
+    /* Drawer (Edit Mode Only) */
+    .drawer-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.45);
+      z-index: 50;
+      display: none;
+      justify-content: flex-end;
+    }
+
+    .drawer-backdrop.open { display: flex; }
+
+    .drawer {
+      width: min(440px, 94vw);
+      height: 100%;
+      background: var(--surface);
+      color: var(--text);
+      padding: 18px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      box-shadow: -8px 0 30px rgba(0, 0, 0, 0.25);
+    }
+
+    .slot-group h3 {
+      margin: 0 0 8px;
+      font-size: 0.8rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--cedar);
+    }
+
+    .slot-row {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px;
+      margin-bottom: 8px;
+      display: grid;
+      grid-template-columns: 64px 1fr;
+      gap: 10px;
+      align-items: center;
+    }
+
+    .slot-thumb {
+      width: 64px;
+      height: 36px;
+      border-radius: 6px;
+      object-fit: cover;
+      background: var(--surface-soft);
+      border: 1px solid var(--border);
+    }
+
+    .slot-controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 6px;
+    }
+
+    .slot-url {
+      width: 100%;
+      padding: 5px 8px;
+      font-size: 0.75rem;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 18px;
+      right: 18px;
+      z-index: 80;
+      background: #1f3328;
+      color: #fff;
+      padding: 10px 14px;
+      border-radius: 10px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+      opacity: 0;
+      transform: translateY(10px);
+      pointer-events: none;
+      transition: all 0.2s ease;
+    }
+
+    .toast.show { opacity: 1; transform: translateY(0); }
+
+    footer {
+      max-width: 1120px;
+      margin: 4px auto 28px;
+      padding: 0 16px;
+      font-size: 0.76rem;
+      color: var(--muted);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 8px;
+    }
   </style>
 </head>
-<body class="min-h-screen flex flex-col">
-
-  <!-- Sticky Header -->
-  <header class="sticky top-0 z-30 surface-card border-x-0 border-t-0 backdrop-blur-md">
-    <div class="max-w-6xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
-      <div class="min-w-0">
-        <h1 id="lodgeTitle" class="text-base sm:text-lg font-bold tracking-tight truncate">Alder Creek Lodge</h1>
-        <p id="lodgeSubtitle" class="text-xs text-muted truncate">Porcupine Mountains, MI — QR Property &amp; Trail Explorer</p>
+<body>
+  <header>
+    <div class="header-inner">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg width="22" height="22" viewBox="0 0 64 64">
+            <path d="M32 8 L47 28 H38 L50 44 H14 L26 28 H17 Z" fill="#F7F5F0"/>
+            <path d="M12 53 Q24 47 34 53 T52 51" fill="none" stroke="#D49A6A" stroke-width="5" stroke-linecap="round"/>
+          </svg>
+        </div>
+        <div>
+          <h1 id="lodgeTitle">Alder Creek Lodge</h1>
+          <p id="lodgeSubtitle">Porcupine Mountains, MI — Property & Trail Explorer</p>
+        </div>
       </div>
-      <div id="builderActions" class="hidden flex-wrap items-center gap-2">
-        <button id="quickUploadBtn" type="button"
-                class="px-3 py-1.5 rounded-full text-xs font-semibold surface-card hover:opacity-85 transition cursor-pointer">
-          Upload Current Slot
-        </button>
-        <button id="calibrateBtn" type="button"
-                class="px-3 py-1.5 rounded-full text-xs font-semibold surface-card hover:opacity-85 transition cursor-pointer">
-          Calibrate Pins
-        </button>
-        <button id="drawerBtn" type="button"
-                class="px-3.5 py-1.5 rounded-full text-xs font-semibold text-white transition cursor-pointer hover:opacity-90"
-                style="background-color: var(--accent);">
-          Photos &amp; Export
-        </button>
-        <input type="file" id="quickFileInput" accept="image/*" class="hidden" />
+
+      <div class="header-actions">
+        <button class="btn edit-only" id="quickUploadBtn">📷 Upload Current Slot</button>
+        <button class="btn edit-only" id="calibrateBtn">🎯 Calibrate Pins</button>
+        <button class="btn primary edit-only" id="drawerBtn">⚙️ Photos & Export</button>
+        <input type="file" id="quickFileInput" accept="image/*" hidden />
       </div>
     </div>
   </header>
 
-  <!-- Main Workspace -->
-  <main class="flex-1 max-w-6xl w-full mx-auto px-4 py-4 space-y-4">
-
-    <!-- Mode & Stop Controls -->
-    <section class="flex flex-wrap items-center justify-between gap-3">
-      <div id="modeTabs" class="inline-flex p-1 rounded-full surface-soft gap-1">
-        <button data-mode="orientation" type="button" class="px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-semibold transition cursor-pointer">
-          Orientation
-        </button>
-        <button data-mode="wildlife" type="button" class="px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-semibold transition cursor-pointer">
-          Wildlife &amp; Kids
-        </button>
-        <button data-mode="night" type="button" class="px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-semibold transition cursor-pointer">
-          Night Sky
-        </button>
+  <main>
+    <div class="controls-bar">
+      <div class="segmented" id="modeTabs">
+        <button data-mode="orientation" class="active">🧭 Orientation</button>
+        <button data-mode="wildlife">🐾 Wildlife & Kids</button>
+        <button data-mode="night">✨ Night Sky</button>
       </div>
-      <div id="stopTabs" class="flex flex-wrap gap-1.5"></div>
-    </section>
+      <div class="stop-tabs" id="stopTabs"></div>
+    </div>
 
-    <!-- Viewer Card with Slim Top Status Bar (zero HUD overlays inside image) -->
-    <section id="viewerShell" class="relative surface-card rounded-2xl overflow-hidden shadow-sm">
-      <!-- Slim Status Bar ABOVE Panorama -->
-      <div class="px-3.5 py-2 surface-soft border-x-0 border-t-0 flex flex-wrap items-center justify-between gap-2">
-        <div class="flex items-center gap-2 min-w-0">
-          <span class="w-2 h-2 rounded-full shrink-0" style="background-color: var(--accent);"></span>
-          <span id="activeSlotBadge" class="text-xs font-semibold truncate">Main Deck Overlook · Orientation Photo</span>
-        </div>
-        <div id="nightControls" class="flex flex-wrap items-center gap-1.5"></div>
+    <section class="viewer-shell" id="viewerShell">
+      <div class="viewer-status-bar">
+        <span class="status-title" id="activeSlotBadge">Main Deck Overlook · Orientation</span>
+        <div class="status-actions" id="statusActions"></div>
       </div>
 
-      <!-- Pan Area Wrapper -->
-      <div class="relative">
-        <!-- Left / Right Pan Arrows -->
-        <button id="panLeft" type="button" aria-label="Pan left"
-                class="absolute left-2.5 top-1/2 -translate-y-1/2 z-20 w-9 h-9 rounded-full bg-black/55 text-white flex items-center justify-center text-lg hover:bg-black/75 cursor-pointer">
-          ‹
-        </button>
-        <button id="panRight" type="button" aria-label="Pan right"
-                class="absolute right-2.5 top-1/2 -translate-y-1/2 z-20 w-9 h-9 rounded-full bg-black/55 text-white flex items-center justify-center text-lg hover:bg-black/75 cursor-pointer">
-          ›
-        </button>
+      <div class="sky-search-bar" id="skySearchBar">
+        <input type="text" class="sky-search-input" id="skySearchInput" placeholder="Find star or object…" />
+        <div id="skyChips" style="display:flex; flex-wrap:wrap; gap:6px;"></div>
+      </div>
 
-        <!-- Scrollable Stage (1D horizontal daytime / 2D zenith dome Night Sky) -->
-        <div id="viewport">
-          <div id="panoStage">
-            <img id="panoImg" alt="Property panorama" class="absolute inset-0 w-full h-full object-cover pointer-events-none" />
-            <svg id="skySvg" viewBox="0 0 100 100" preserveAspectRatio="none" class="absolute inset-0 w-full h-full pointer-events-none"></svg>
-            <div id="overlayLayer" class="absolute inset-0"></div>
+      <div class="viewer-wrap">
+        <button class="pan-arrow left" id="panLeft" aria-label="Pan left">‹</button>
+        <button class="pan-arrow right" id="panRight" aria-label="Pan right">›</button>
+
+        <div class="viewer-viewport" id="viewport">
+          <div class="pano-stage" id="panoStage">
+            <img class="pano-img" id="panoImg" alt="Property panorama" />
+            <svg class="sky-svg" id="skySvg" viewBox="0 0 100 100" preserveAspectRatio="none"></svg>
+            <div class="overlay-layer" id="overlayLayer"></div>
           </div>
         </div>
 
-        <!-- Live Calibration Readout -->
-        <div id="coordBadge" class="hidden absolute bottom-3 left-3 z-20 px-3 py-1.5 rounded-lg bg-amber-600 text-white text-xs font-bold shadow">
-          Drag any pin or label to recalibrate
-        </div>
-
-        <!-- Pan Progress Bar -->
-        <div class="absolute bottom-2.5 left-1/2 -translate-x-1/2 z-20 w-28 h-1.5 rounded-full bg-black/35 overflow-hidden pointer-events-none">
-          <div id="panThumb" class="h-full bg-white/90 rounded-full" style="width: 40%;"></div>
-        </div>
-      </div>
-
-      <!-- Night Sky Search & Quick-Find Bar (visible in Night Sky Mode) -->
-      <div id="skySearchBar" class="hidden px-3.5 py-3 surface-soft border-x-0 border-b-0 space-y-2.5">
-        <div class="flex flex-wrap items-center gap-2">
-          <div class="relative flex-1 min-w-[200px]">
-            <input id="skySearchInput" type="search" placeholder="Search Porcupine Mountains night sky (e.g. Milky Way, Aurora, Cygnus)…"
-                   class="w-full px-3 py-1.5 rounded-full text-xs surface-card outline-none" />
-          </div>
-          <span class="text-[11px] text-muted hidden sm:inline">Drag in any direction to pan upward sky dome</span>
-        </div>
-        <div id="skyQuickChips" class="flex flex-wrap gap-1.5"></div>
+        <div class="coord-badge" id="coordBadge">Drag any pin to recalibrate</div>
+        <div class="pan-bar-wrap"><div class="pan-bar-thumb" id="panThumb"></div></div>
       </div>
     </section>
 
-    <!-- Lower Grid: Detail Card + Interactive SVG Trail Map -->
-    <section class="grid grid-cols-1 lg:grid-cols-12 gap-4">
-      <div class="lg:col-span-7 surface-card rounded-2xl p-4 sm:p-5 shadow-sm flex flex-col justify-between gap-3">
-        <div>
-          <div id="detailCategory" class="text-[11px] font-bold uppercase tracking-wider" style="color: var(--cedar);">Orientation</div>
-          <h2 id="detailTitle" class="text-lg font-bold mt-0.5">Tap any landmark on the panorama</h2>
-          <div id="detailBody" class="mt-2 text-sm text-muted leading-relaxed">
-            <p>Drag or swipe left and right across the overlook to explore landmarks, trail forks, and local wildlife.</p>
-          </div>
+    <section class="lower-grid">
+      <div class="card" id="detailCard">
+        <div class="meta-tag" id="detailCategory">Orientation</div>
+        <h2 id="detailTitle">Tap any landmark on the panorama</h2>
+        <div class="detail-body" id="detailBody">
+          <p>Drag or swipe across the overlook to explore trails, water access, and landmarks around the property.</p>
         </div>
-        <div id="detailActions" class="flex flex-wrap gap-2"></div>
+        <div class="action-row" id="detailActions"></div>
       </div>
 
-      <div class="lg:col-span-5 surface-card rounded-2xl p-4 sm:p-5 shadow-sm">
-        <div class="flex items-center justify-between mb-2.5">
-          <h2 class="text-sm font-bold">Interactive Trail Map</h2>
-          <span class="text-[11px] font-semibold text-muted">Tap a stop or ridge to jump</span>
-        </div>
-        <svg id="trailMapSvg" viewBox="0 0 420 230" class="w-full h-auto block rounded-xl surface-soft"></svg>
+      <div class="card">
+        <h2>
+          <span>Property Trail Map</span>
+          <span class="meta-tag" style="text-transform:none;">Tap a stop to explore</span>
+        </h2>
+        <svg class="trail-map-svg" id="trailMapSvg" viewBox="0 0 420 260"></svg>
       </div>
     </section>
 
-    <!-- Wildlife Explorer Checklist (0/9) -->
-    <section class="surface-card rounded-2xl p-4 sm:p-5 shadow-sm">
-      <div class="flex items-center justify-between gap-2 mb-3">
-        <h2 class="text-sm sm:text-base font-bold">Wildlife Explorer Checklist</h2>
-        <span id="checklistCount" class="text-xs font-bold px-2.5 py-1 rounded-full surface-soft">0 of 9 Found</span>
-      </div>
-      <div id="checklistGrid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-2"></div>
+    <section class="card" id="checklistCard">
+      <h2>
+        <span>🐾 Wildlife Explorer Checklist</span>
+        <span class="meta-tag" id="checklistCount">0 of 9 Found</span>
+      </h2>
+      <div class="checklist-grid" id="checklistGrid"></div>
     </section>
   </main>
 
-  <footer class="max-w-6xl w-full mx-auto px-4 pb-6 pt-2 text-xs text-muted flex flex-wrap justify-between gap-2">
-    <span>Alder Creek Lodge · Sample showcase — general orientation only, not a live navigation map.</span>
-    <span id="builderFooterHint" class="hidden">Builder Mode active (Shift+E to hide) · Drop or paste images onto the viewer.</span>
+  <footer>
+    <span>Alder Creek Lodge · Porcupine Mountains, MI</span>
+    <span>General property orientation guide (not a live navigation map).</span>
   </footer>
 
-  <!-- Photos & Export Slide-Over Drawer (Builder Mode only) -->
-  <div id="drawerBackdrop" class="hidden fixed inset-0 z-50 bg-black/50 flex justify-end">
-    <aside class="surface-card w-full max-w-md h-full p-5 overflow-y-auto flex flex-col gap-4 shadow-2xl border-y-0 border-r-0">
-      <div class="flex items-center justify-between border-b pb-3" style="border-color: var(--border);">
-        <div>
-          <h2 class="text-base font-bold">Photos &amp; Export</h2>
-          <p class="text-xs text-muted">7 mode slots · Auto-loads from images/ folder</p>
-        </div>
-        <button id="closeDrawerBtn" type="button" class="px-3 py-1 rounded-full text-xs font-semibold surface-soft cursor-pointer">
-          Close ✕
-        </button>
+  <!-- Hidden Admin Drawer (?edit=1 or Shift+E) -->
+  <div class="drawer-backdrop" id="drawerBackdrop">
+    <div class="drawer">
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <h2 style="margin:0; font-size:1.05rem;">Photos & Export</h2>
+        <button class="btn" id="closeDrawerBtn">✕ Close</button>
       </div>
 
-      <div id="slotManager" class="space-y-4"></div>
+      <div id="slotManager"></div>
 
-      <div class="border-t pt-4 mt-auto flex flex-wrap gap-2" style="border-color: var(--border);">
-        <button id="copyJsonBtn" type="button" class="px-3 py-2 rounded-xl text-xs font-semibold surface-soft hover:opacity-85 cursor-pointer">
-          Copy JSON Config
-        </button>
-        <button id="exportHtmlBtn" type="button"
-                class="px-3.5 py-2 rounded-xl text-xs font-semibold text-white hover:opacity-90 cursor-pointer"
-                style="background-color: var(--accent);">
-          Download Self-Contained HTML
-        </button>
+      <div style="border-top:1px solid var(--border); padding-top:12px; display:flex; flex-wrap:wrap; gap:8px;">
+        <button class="btn" id="copyJsonBtn">📋 Copy JSON Config</button>
+        <button class="btn primary" id="exportHtmlBtn">⬇️ Download Self-Contained HTML</button>
       </div>
-    </aside>
+    </div>
   </div>
 
-  <!-- Toast Notification -->
-  <div id="toast"
-       class="fixed bottom-5 right-5 z-50 px-4 py-2.5 rounded-xl text-xs font-semibold shadow-lg transition-all duration-200 opacity-0 translate-y-2 pointer-events-none"
-       style="background-color: #1f3328; color: #ffffff;">
-  </div>
+  <div class="toast" id="toast"></div>
 
   <script>
-    // Shared regional wildlife species library
     const WILDLIFE_LIBRARY = {
       "whitetail-fawn": {
-        name: "Whitetail Fawn", emoji: "🦌", habitat: "Meadow Path Edge",
+        name: "Whitetail Fawn",
+        emoji: "🦌",
+        habitat: "Meadow Path Edge",
         fact: "White spots mimic dappled forest sunlight, helping fawns stay camouflaged in tall meadow grass.",
-        tip: "Scan the quiet grassy trail just below the deck railing around dawn and dusk.", sound: "fawn"
+        tip: "Scan the quiet grassy trail just below the deck railing around dawn and dusk."
       },
       "bald-eagle": {
-        name: "Bald Eagle", emoji: "🦅", habitat: "High Ridge Thermals",
+        name: "Bald Eagle",
+        emoji: "🦅",
+        habitat: "High Ridge Thermals",
         fact: "With a wingspan up to 7 feet, eagles ride warm air currents above Mirror Lake while scanning for fish.",
-        tip: "Look high above the forested ridge line—listen for a high, rapid chatter.", sound: "eagle"
+        tip: "Look high above the forested ridge line on clear mornings."
       },
       "red-fox": {
-        name: "Red Fox", emoji: "🦊", habitat: "Wildflower & Pine Edge",
+        name: "Red Fox",
+        emoji: "🦊",
+        habitat: "Wildflower & Pine Edge",
         fact: "Foxes have keen hearing that lets them pinpoint tiny meadow mice moving beneath ferns and leaves.",
-        tip: "Watch the wildflowers and boulders along the right side of the deck clearing.", sound: "fox"
+        tip: "Watch the wildflowers and boulders along the right side of the deck clearing."
       },
       "pileated-woodpecker": {
-        name: "Pileated Woodpecker", emoji: "🪵", habitat: "Tall Birch & Pine Trunks",
+        name: "Pileated Woodpecker",
+        emoji: "🪵",
+        habitat: "Tall Birch & Pine Trunks",
         fact: "North America's largest woodpecker chisels rectangular holes into dead wood searching for carpenter ants.",
-        tip: "Listen for a loud, resonant drumming echo through the trail fork canopy.", sound: "woodpecker"
+        tip: "Look along tall birch and hemlock trunks near the trail fork."
       },
       "eastern-chipmunk": {
-        name: "Eastern Chipmunk", emoji: "🐿️", habitat: "Mossy Trailside Rocks",
+        name: "Eastern Chipmunk",
+        emoji: "🐿️",
+        habitat: "Mossy Trailside Rocks",
         fact: "Their stretchy cheek pouches can carry dozens of acorns and berries back to underground burrows.",
-        tip: "Listen for quick 'chip-chip' alarm calls near the mossy boulders at the fork.", sound: "chipmunk"
+        tip: "Check the sunny mossy boulders right beside the trail signpost."
       },
       "porcupine": {
-        name: "North American Porcupine", emoji: "🦔", habitat: "Rocky Hemlock Slope",
+        name: "North American Porcupine",
+        emoji: "🦔",
+        habitat: "Rocky Hemlock Slope",
         fact: "Porcupines don't shoot their quills—the 30,000 barbed quills simply detach easily on contact.",
-        tip: "Look near mossy rocks and low pine branches along the right-hand West Ridge Trail Loop.", sound: "porcupine"
+        tip: "Look near mossy rocks and low pine branches along the West Ridge Trail Loop."
       },
       "belted-kingfisher": {
-        name: "Belted Kingfisher", emoji: "🐦", habitat: "Overhanging Shoreline Branches",
-        fact: "Unlike most birds, female Belted Kingfishers are more colorful than males, wearing a rusty belly band.",
-        tip: "Watch dead branches overhanging the dock and listen for a loud, dry rattling call.", sound: "kingfisher"
+        name: "Belted Kingfisher",
+        emoji: "🐦",
+        habitat: "Mirror Lake Dock & Shoreline",
+        fact: "Unlike most birds, female Belted Kingfishers are more colorful than males, wearing a bright rusty belly band.",
+        tip: "Watch the weathered wooden dock posts where they perch before diving for minnows."
       },
       "common-loon": {
-        name: "Common Loon", emoji: "🦆", habitat: "Calm Open Lake",
-        fact: "Loons have solid bones instead of hollow ones, letting them dive over 150 feet deep to chase minnows.",
-        tip: "Listen across Mirror Lake at twilight for their haunting, echoing wail and tremolo.", sound: "loon"
+        name: "Common Loon",
+        emoji: "🦆",
+        habitat: "Calm Open Lake",
+        fact: "Loons have solid bones instead of hollow ones, letting them dive over 150 feet deep to chase fish.",
+        tip: "Scan the calm open water of Mirror Lake at sunrise and twilight."
       },
       "river-otter": {
-        name: "Northern River Otter", emoji: "🦦", habitat: "Rocky Creek Mouth",
+        name: "Northern River Otter",
+        emoji: "🦦",
+        habitat: "Rocky Creek Mouth",
         fact: "Playful swimmers with webbed feet and waterproof fur that can hold their breath for up to 8 minutes.",
-        tip: "Check the smooth creek boulders where Alder Creek spills into Mirror Lake.", sound: "otter"
+        tip: "Check the smooth creek boulders where Alder Creek spills into Mirror Lake."
       }
     };
 
-    // Default relative paths for GitHub Pages images/ folder
-    const DEFAULT_IMAGE_PATHS = {
-      deck: {
-        orientationImage: "images/deck-orientation.jpg",
-        wildlifeImage: "images/deck-wildlife.jpg",
-        nightSkyImage: "images/deck-night.jpg"
-      },
-      fork: {
-        orientationImage: "images/fork-orientation.jpg",
-        wildlifeImage: "images/fork-wildlife.jpg"
-      },
-      shoreline: {
-        orientationImage: "images/shoreline-orientation.jpg",
-        wildlifeImage: "images/shoreline-wildlife.jpg"
-      }
-    };
-
-    // Clean scenic SVG fallback when an image file is not yet present in images/
-    function makeFallbackSvg(title, topColor, midColor, botColor, accent, expectedPath, showHint, isNightSky) {
-      const hintMarkup = showHint
-        ? `<text x="630" y="255" text-anchor="middle" fill="#ffffff" opacity="0.9" font-family="sans-serif" font-size="22" font-weight="700">${title}</text>
-           <text x="630" y="288" text-anchor="middle" fill="#ffffff" opacity="0.72" font-family="sans-serif" font-size="14">Place ${expectedPath} in images/ or drop/paste a photo here</text>`
-        : "";
-
-      if (isNightSky) {
-        const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720">
-          <defs>
-            <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stop-color="#030712"/>
-              <stop offset="55%" stop-color="#0a162e"/>
-              <stop offset="100%" stop-color="#0d2230"/>
-            </linearGradient>
-            <radialGradient id="aurora" cx="22%" cy="82%" r="28%">
-              <stop offset="0%" stop-color="#34d399" stop-opacity="0.42"/>
-              <stop offset="100%" stop-color="#34d399" stop-opacity="0"/>
-            </radialGradient>
-            <linearGradient id="mw" x1="35%" y1="0%" x2="85%" y2="100%">
-              <stop offset="0%" stop-color="#93c5fd" stop-opacity="0.06"/>
-              <stop offset="50%" stop-color="#c4b5fd" stop-opacity="0.22"/>
-              <stop offset="100%" stop-color="#fde68a" stop-opacity="0.08"/>
-            </linearGradient>
-          </defs>
-          <rect width="1280" height="720" fill="url(#sky)"/>
-          <path d="M520 0 L760 0 L1120 720 L820 720 Z" fill="url(#mw)"/>
-          <rect width="1280" height="720" fill="url(#aurora)"/>
-          <path d="M0 720 L0 635 L25 585 L45 628 L75 565 L105 630 L140 595 L175 645 L220 605 L255 650 L310 618 L360 660 L440 640 L520 665 L640 650 L760 665 L860 620 L930 650 L1000 590 L1070 638 L1130 575 L1190 625 L1240 568 L1280 615 L1280 720 Z" fill="#04080c"/>
-          ${hintMarkup}
-        </svg>`;
-        return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
-      }
-
+    function makeFallbackSvg(title, topColor, midColor, botColor, accent) {
       const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1260 540">
-        <defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stop-color="${topColor}"/><stop offset="55%" stop-color="${midColor}"/><stop offset="100%" stop-color="${botColor}"/>
-        </linearGradient></defs>
+        <defs>
+          <linearGradient id="g" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="${topColor}"/>
+            <stop offset="55%" stop-color="${midColor}"/>
+            <stop offset="100%" stop-color="${botColor}"/>
+          </linearGradient>
+        </defs>
         <rect width="1260" height="540" fill="url(#g)"/>
         <path d="M0 320 Q280 210 560 275 T1260 260 L1260 540 L0 540 Z" fill="${accent}" opacity="0.35"/>
         <path d="M0 375 Q360 310 740 365 T1260 340 L1260 540 L0 540 Z" fill="${botColor}" opacity="0.75"/>
-        ${hintMarkup}
+        <text x="630" y="280" text-anchor="middle" fill="#ffffff" opacity="0.82" font-family="sans-serif" font-size="22" font-weight="700">${title}</text>
       </svg>`;
       return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
     }
 
-    // Declarative Alder Creek Lodge configuration
-    const DEFAULT_LODGE_CONFIG = {
+    // __EMBEDDED_CONFIG__
+    let LODGE_CONFIG = {
       id: "alder-creek-lodge",
       name: "Alder Creek Lodge",
-      subtitle: "Porcupine Mountains, MI — QR Property & Trail Explorer",
+      subtitle: "Porcupine Mountains, MI — Property & Trail Explorer",
       mapData: {
-        lake: { cx: 196, cy: 74, rx: 68, ry: 25, label: "Mirror Lake", labelX: 204, labelY: 78 },
-        creekPath: "M 140 84 Q 148 112 140 136 Q 124 166 78 206",
-        creekLabel: { text: "Alder Creek", x: 86, y: 168 },
-        meadowPath: "M 225 205 Q 222 175 215 145",
-        leftBranchPath: "M 215 145 Q 178 138 148 124 Q 134 106 140 82",
-        bridge: { x: 148, y: 124, angle: -32, label: "Cedar Footbridge", labelX: 88, labelY: 122 },
-        rightLoopPath: "M 215 145 Q 298 148 344 108 Q 374 62 316 32 Q 242 16 155 28",
-        rightLoopLabel: { text: "West Ridge Trail Loop", x: 332, y: 140 },
+        lake: { cx: 208, cy: 96, rx: 68, ry: 34, label: "Mirror Lake" },
+        creekPath: "M 162 118 Q 138 148 150 184 T 122 246",
+        meadowPath: "M 205 232 Q 202 198 198 168",
+        bridgeBranch: "M 198 168 Q 166 156 164 128",
+        ridgeLoopPath: "M 198 168 Q 285 162 315 112 Q 332 58 248 34 Q 170 22 108 42",
+        bridgePos: { x: 170, y: 152 },
         ridgeLandmark: {
-          x: 155, y: 28,
+          x: 108,
+          y: 42,
           label: "West Ridge (1,958 ft)",
-          labelX: 155, labelY: 14,
-          targetSceneId: "deck",
-          targetPinId: "west-ridge"
+          targetScene: "deck",
+          targetPin: "west-ridge"
         }
       },
       scenes: [
         {
           id: "deck",
           name: "Main Deck Overlook",
-          mapPos: { x: 225, y: 205, labelDx: 0, labelDy: 19 },
-          orientationImage: DEFAULT_IMAGE_PATHS.deck.orientationImage,
-          wildlifeImage: DEFAULT_IMAGE_PATHS.deck.wildlifeImage,
-          nightSkyImage: DEFAULT_IMAGE_PATHS.deck.nightSkyImage,
+          mapPos: { x: 205, y: 232 },
+          orientationImage: "images/deck-orientation.jpg",
+          wildlifeImage: "images/deck-wildlife.jpg",
+          nightSkyImage: "images/deck-night.jpg",
           orientationPins: [
-            { id: "west-ridge", label: "West Ridge (1,958 ft)", x: 50, y: 29, kind: "Peak", summary: "Highest forested escarpment visible from the main deck. Best morning alpenglow.", tip: "Accessible via the 2.4-mile West Ridge Trail Loop branching right at the lower fork." },
+            { id: "west-ridge", label: "West Ridge (1,958 ft)", x: 50, y: 29, kind: "Peak", summary: "Highest forested escarpment visible from the main deck. Best morning alpenglow.", tip: "Accessible via the 2.4-mile West Ridge Trail Loop from the lower trail fork." },
             { id: "pine-saddle", label: "Pine Saddle & Sunset", x: 67, y: 32, kind: "Bearing", summary: "West-northwest gap where summer sunsets drop behind the Superior basin.", tip: "Golden hour hits the deck railing ~35 minutes before official sunset." },
-            { id: "mirror-lake", label: "Mirror Lake", x: 66, y: 42, kind: "Water", summary: "Spring-fed kettle lake ringed by white birch and hemlocks.", tip: "10-minute gentle walk down the Meadow Path and across Cedar Footbridge." },
-            { id: "alder-creek", label: "Alder Creek", x: 63, y: 54, kind: "Water", summary: "Cold snowmelt creek winding along the left side of the meadow path into Mirror Lake.", tip: "Follow the sound of riffles from the deck to find the footbridge crossing." },
+            { id: "mirror-lake", label: "Mirror Lake", x: 66, y: 42, kind: "Water", summary: "Spring-fed kettle lake stocked with smallmouth bass and ringed by white birch.", tip: "10-minute gentle walk down the Meadow Path to the cedar boat dock." },
+            { id: "alder-creek", label: "Alder Creek", x: 63, y: 54, kind: "Water", summary: "Cold snowmelt creek winding along the left side of the meadow into Mirror Lake.", tip: "Follow the sound of riffles from the deck to find the footbridge crossing." },
             { id: "meadow-trailhead", label: "Meadow Trailhead", x: 58, y: 74, kind: "Trail Access", summary: "Starts directly below the deck stairs—easy, wide footpath to the Trail Fork.", tip: "Stroller-friendly for the first 0.25 miles to the creek bench." }
           ],
           wildlifePins: [
@@ -604,68 +1032,70 @@
           ],
           constellations: [
             {
-              id: "milky-way", name: "Milky Way Galactic Core", shortName: "Milky Way Core",
-              isAurora: false, isBand: true,
-              labelPos: { x: 69, y: 49 },
-              points: [[56,42],[63,52],[70,63],[77,76]],
-              summary: "Under the Porcupine Mountains' Bortle-2 dark skies, the dense star clouds and dark dust lanes of our home galaxy arch directly overhead toward the southern pines.",
-              tip: "Let your eyes adjust for 15 minutes with Red-Light Vision enabled—the core glows brightest on moonless summer nights."
+              id: "aurora",
+              name: "Aurora Borealis",
+              labelPos: { x: 18, y: 76 },
+              isAurora: true,
+              points: [[8, 86], [15, 80], [23, 81], [30, 86]],
+              summary: "Upper Peninsula Bortle 2 dark skies allow Northern Lights displays even during moderate Kp 4–5 geomagnetic storms.",
+              tip: "Look just above the northern pine silhouettes—a phone night-mode photo often picks up green pillars before the naked eye."
             },
             {
-              id: "aurora", name: "Aurora Borealis Glow", shortName: "Aurora Borealis",
-              isAurora: true, isBand: false,
-              labelPos: { x: 20, y: 74 },
-              points: [[11,83],[17,79],[23,81],[29,85]],
-              summary: "Lake Superior's northern horizon gives Upper Peninsula guests a front-row seat to emerald and violet aurora arcs during moderate Kp 4–5 geomagnetic storms.",
-              tip: "Scan just above the northern pine treetops—a phone's Night Mode often picks up the green glow before the naked eye."
+              id: "ursa-major",
+              name: "Ursa Major (Big Dipper)",
+              labelPos: { x: 24, y: 20 },
+              points: [[16, 30], [20, 27], [23, 25], [26, 23], [30, 24], [29, 28], [25, 28]],
+              summary: "Follow the two outer bowl stars upward to point straight toward Polaris.",
+              tip: "High overhead in the Porcupine Mountains throughout spring and summer evenings."
             },
             {
-              id: "cygnus", name: "Cygnus (Northern Cross)", shortName: "Cygnus",
-              isAurora: false, isBand: false,
-              labelPos: { x: 49, y: 19 },
-              points: [[44,24],[48,30],[53,37],[48,30],[42,35],[54,26]],
-              summary: "A soaring swan flying straight down the center of the Milky Way, anchored by the brilliant supergiant star Deneb.",
-              tip: "Look nearly straight up (zenith) in late summer evenings—binoculars reveal rich star fields along its wings."
+              id: "polaris",
+              name: "Polaris & Little Dipper",
+              labelPos: { x: 43, y: 12 },
+              points: [[39, 15], [41, 18], [44, 20], [46, 22]],
+              summary: "The North Star sits nearly motionless at 46.8° above the northern Michigan horizon.",
+              tip: "Turn on Red-Light Vision for 10 minutes to let your eyes adapt to the fainter Little Dipper stars."
             },
             {
-              id: "cassiopeia", name: "Cassiopeia", shortName: "Cassiopeia",
-              isAurora: false, isBand: false,
-              labelPos: { x: 35, y: 14 },
-              points: [[29,19],[32,23],[35,20],[38,24],[41,19]],
-              summary: "Distinctive 'W' shape perched high in the northern sky opposite the Big Dipper across Polaris.",
-              tip: "A rich ribbon of the Milky Way sweeps directly behind Cassiopeia's five bright stars."
+              id: "cassiopeia",
+              name: "Cassiopeia",
+              labelPos: { x: 58, y: 18 },
+              points: [[53, 22], [55, 26], [58, 23], [60, 27], [63, 22]],
+              summary: "Distinctive 'W' shape perched opposite the Big Dipper across the North Star.",
+              tip: "The Milky Way's northern arm flows directly behind Cassiopeia on moonless nights."
             },
             {
-              id: "ursa-major", name: "Ursa Major (Big Dipper)", shortName: "Ursa Major",
-              isAurora: false, isBand: false,
-              labelPos: { x: 20, y: 31 },
-              points: [[13,36],[17,39],[20,42],[23,45],[28,44],[27,49],[22,49]],
-              summary: "The iconic northern asterism. Follow the two outer bowl stars upward to point straight to Polaris.",
-              tip: "Look closely at the middle handle star (Mizar)—sharp eyes can split its faint companion star, Alcor."
+              id: "cygnus",
+              name: "Cygnus (Northern Cross)",
+              labelPos: { x: 54, y: 40 },
+              points: [[48, 36], [54, 43], [60, 50], [54, 43], [49, 48], [59, 38]],
+              summary: "Soars directly along the center of the Milky Way overhead in summer and early autumn.",
+              tip: "Anchored by bright Deneb—one of the three corners of the Summer Triangle."
             },
             {
-              id: "polaris", name: "Polaris (North Star)", shortName: "Polaris",
-              isAurora: false, isBand: false,
-              labelPos: { x: 24, y: 21 },
-              points: [[24,25],[26,29],[28,31]],
-              summary: "Sits nearly motionless at 46.8° above the northern Michigan horizon while every other constellation wheels around it.",
-              tip: "Once you spot Polaris, face it directly—Lake Superior lies just beyond the northern ridge."
+              id: "milky-way",
+              name: "Milky Way Core",
+              labelPos: { x: 75, y: 66 },
+              isAurora: true,
+              points: [[64, 56], [71, 64], [78, 74]],
+              summary: "The dense golden dust lanes toward the center of our galaxy arch cleanly above the southern pines.",
+              tip: "Best viewed between 10 p.m. and 2 a.m. on clear, moonless nights from June through September."
             }
           ]
         },
         {
           id: "fork",
           name: "Alder Creek Trail Fork",
-          mapPos: { x: 215, y: 145, labelDx: 0, labelDy: 20 },
-          orientationImage: DEFAULT_IMAGE_PATHS.fork.orientationImage,
-          wildlifeImage: DEFAULT_IMAGE_PATHS.fork.wildlifeImage,
+          mapPos: { x: 198, y: 168 },
+          orientationImage: "images/fork-orientation.jpg",
+          wildlifeImage: "images/fork-wildlife.jpg",
           orientationPins: [
             { id: "cedar-bridge", label: "Left: Cedar Footbridge (Easy Loop)", x: 24, y: 51, kind: "Junction Left", summary: "Crosses Alder Creek on a wide cedar bridge and winds flatly to Mirror Lake Dock (0.4 mi).", tip: "Best choice for kids, morning coffee walks, and birdwatching." },
-            { id: "signpost", label: "Trail Junction Signpost", x: 50, y: 36, kind: "Orientation", summary: "0.3 miles below the Main Lodge Deck. Cell signal typically drops beyond this point.", tip: "Offline cache keeps this guide available all the way to the lake and ridge." },
-            { id: "west-ridge-loop", label: "Right: West Ridge Trail Loop (Moderate)", x: 68, y: 44, kind: "Junction Right", summary: "Climbs east through hemlock and boulders, looping around the far side of Mirror Lake to West Ridge (1,958 ft).", tip: "Sturdy shoes recommended after rain; roots and boulders get slick." }
+            { id: "signpost", label: "Trail Junction Signpost", x: 50, y: 36, kind: "Orientation", summary: "0.3 miles below the Main Lodge Deck. Cell signal typically drops beyond this point.", tip: "This guide stays loaded in your browser as you hike down to the lake." },
+            { id: "west-ridge-loop", label: "Right: West Ridge Trail Loop (Moderate)", x: 68, y: 44, kind: "Junction Right", summary: "Heads east up the mossy hemlock slope and loops around the far side of Mirror Lake to West Ridge (1,958 ft).", tip: "Sturdy shoes recommended after rain; roots and boulders get slick." }
           ],
           wildlifePins: [
-            { id: "w-woodpecker", speciesId: "pileated-woodpecker", x: 15, y: 38, tagPos: "bottom" },
+            { id: "w-woodpecker", speciesId: "pileated-woodpecker", x: 15, y: 38, tagPos: "right" },
             { id: "w-chipmunk", speciesId: "eastern-chipmunk", x: 67, y: 81, tagPos: "bottom" },
             { id: "w-porcupine", speciesId: "porcupine", x: 84, y: 75, tagPos: "bottom" }
           ]
@@ -673,9 +1103,9 @@
         {
           id: "shoreline",
           name: "Mirror Lake & Creek Bend",
-          mapPos: { x: 140, y: 82, labelDx: -42, labelDy: -14 },
-          orientationImage: DEFAULT_IMAGE_PATHS.shoreline.orientationImage,
-          wildlifeImage: DEFAULT_IMAGE_PATHS.shoreline.wildlifeImage,
+          mapPos: { x: 164, y: 128 },
+          orientationImage: "images/shoreline-orientation.jpg",
+          wildlifeImage: "images/shoreline-wildlife.jpg",
           orientationPins: [
             { id: "boat-dock", label: "Cedar Boat Dock", x: 24, y: 60, kind: "Amenity", summary: "Guest kayaks, canoes, and life vests are racked just behind the birch grove on the left.", tip: "Morning water is glassiest before 9:30 a.m." },
             { id: "escarpment", label: "Far Shore Escarpment", x: 37, y: 31, kind: "Landmark", summary: "Basalt bluff rising across the north basin of Mirror Lake.", tip: "Great acoustic echo spot—listen for loons calling from this cove." },
@@ -691,18 +1121,13 @@
       ]
     };
 
-    // __EMBEDDED_CONFIG__
-    let LODGE_CONFIG = JSON.parse(JSON.stringify(DEFAULT_LODGE_CONFIG));
-
     const state = {
-      mode: "orientation", // orientation | wildlife | night
+      mode: "orientation",
       sceneId: "deck",
       selectedId: null,
-      pulsePinId: null,
       skyView: "full", // full | lines | pure
-      skyQuery: "",
       redVision: false,
-      builderMode: new URLSearchParams(window.location.search).get("edit") === "1",
+      editMode: new URLSearchParams(window.location.search).get("edit") === "1",
       calibrate: false,
       foundSpecies: new Set()
     };
@@ -710,8 +1135,6 @@
     const els = {
       lodgeTitle: document.getElementById("lodgeTitle"),
       lodgeSubtitle: document.getElementById("lodgeSubtitle"),
-      builderActions: document.getElementById("builderActions"),
-      builderFooterHint: document.getElementById("builderFooterHint"),
       modeTabs: document.getElementById("modeTabs"),
       stopTabs: document.getElementById("stopTabs"),
       viewerShell: document.getElementById("viewerShell"),
@@ -721,10 +1144,9 @@
       skySvg: document.getElementById("skySvg"),
       overlayLayer: document.getElementById("overlayLayer"),
       activeSlotBadge: document.getElementById("activeSlotBadge"),
-      nightControls: document.getElementById("nightControls"),
-      skySearchBar: document.getElementById("skySearchBar"),
+      statusActions: document.getElementById("statusActions"),
       skySearchInput: document.getElementById("skySearchInput"),
-      skyQuickChips: document.getElementById("skyQuickChips"),
+      skyChips: document.getElementById("skyChips"),
       coordBadge: document.getElementById("coordBadge"),
       panThumb: document.getElementById("panThumb"),
       detailCategory: document.getElementById("detailCategory"),
@@ -743,13 +1165,9 @@
 
     function showToast(msg) {
       els.toast.textContent = msg;
-      els.toast.classList.remove("opacity-0", "translate-y-2");
-      els.toast.classList.add("opacity-100", "translate-y-0");
+      els.toast.classList.add("show");
       clearTimeout(showToast._t);
-      showToast._t = setTimeout(() => {
-        els.toast.classList.add("opacity-0", "translate-y-2");
-        els.toast.classList.remove("opacity-100", "translate-y-0");
-      }, 2500);
+      showToast._t = setTimeout(() => els.toast.classList.remove("show"), 2600);
     }
 
     function getScene(id = state.sceneId) {
@@ -763,151 +1181,103 @@
     }
 
     function getFallbackForSlot(scene, slotKey) {
-      const expected = DEFAULT_IMAGE_PATHS[scene.id]?.[slotKey] || "";
       if (slotKey === "nightSkyImage") {
-        return makeFallbackSvg("Porcupine Mountains Night Sky", "#030712", "#0a162e", "#04080c", "#34d399", expected, state.builderMode, true);
+        return makeFallbackSvg(scene.name + " — Porcupine Mountains Night Sky", "#040814", "#0d1b34", "#091713", "#22c55e");
       }
       if (slotKey === "wildlifeImage") {
-        return makeFallbackSvg(scene.name + " — Wildlife & Kids Art", "#bae6fd", "#fef3c7", "#4d7c4f", "#84cc16", expected, state.builderMode, false);
+        return makeFallbackSvg(scene.name + " — Wildlife & Kids Guide", "#bae6fd", "#fef3c7", "#4d7c4f", "#84cc16");
       }
-      return makeFallbackSvg(scene.name + " — Orientation Photo", "#93c5fd", "#dbeafe", "#2f4f3e", "#3f6212", expected, state.builderMode, false);
+      return makeFallbackSvg(scene.name + " — Orientation View", "#93c5fd", "#dbeafe", "#2f4f3e", "#3f6212");
     }
 
-    function getSlotImage(scene, slotKey) {
-      return scene[slotKey] || getFallbackForSlot(scene, slotKey);
-    }
-
-    // Synthesized Web Audio nature sound cues
-    
-
-    function syncBuilderUI() {
-      els.builderActions.classList.toggle("hidden", !state.builderMode);
-      els.builderActions.classList.toggle("flex", state.builderMode);
-      els.builderFooterHint.classList.toggle("hidden", !state.builderMode);
-      if (!state.builderMode) {
-        state.calibrate = false;
-        els.calibrateBtn.style.backgroundColor = "var(--surface)";
-        els.calibrateBtn.style.color = "var(--text)";
-        els.calibrateBtn.textContent = "Calibrate Pins";
-        els.drawerBackdrop.classList.add("hidden");
-      }
+    function loadSceneImage(imgEl, scene, slotKey) {
+      const src = scene[slotKey];
+      const fallback = getFallbackForSlot(scene, slotKey);
+      imgEl.onerror = () => {
+        imgEl.onerror = null;
+        imgEl.src = fallback;
+      };
+      imgEl.src = src || fallback;
     }
 
     function updateBodyTheme() {
+      document.body.classList.toggle("edit-mode", state.editMode);
       document.body.classList.toggle("mode-night", state.mode === "night");
       document.body.classList.toggle("red-vision", state.mode === "night" && state.redVision);
-      els.viewport.classList.toggle("night-2d", state.mode === "night");
-    }
-
-    function syncModeTabs() {
-      els.modeTabs.querySelectorAll("button").forEach(b => {
-        const active = b.dataset.mode === state.mode;
-        b.style.backgroundColor = active ? "var(--surface)" : "transparent";
-        b.style.color = active ? "var(--text)" : "var(--muted)";
-      });
     }
 
     function renderStopTabs() {
       els.stopTabs.innerHTML = "";
-      if (state.mode === "night") {
-        const badge = document.createElement("span");
-        badge.className = "px-3 py-1.5 rounded-full text-xs font-semibold surface-soft text-muted";
-        badge.textContent = "Porcupine Mountains Zenith Sky (Bortle 2)";
-        els.stopTabs.appendChild(badge);
-        return;
-      }
       LODGE_CONFIG.scenes.forEach(scene => {
-        const active = scene.id === state.sceneId;
+        if (state.mode === "night" && scene.id !== "deck") return;
         const btn = document.createElement("button");
-        btn.type = "button";
-        btn.className = "px-3 py-1.5 rounded-full text-xs font-semibold transition cursor-pointer";
-        btn.style.backgroundColor = active ? "var(--accent)" : "var(--surface)";
-        btn.style.color = active ? "#ffffff" : "var(--text)";
-        btn.style.border = "1px solid var(--border)";
+        btn.className = "btn" + (scene.id === state.sceneId ? " active" : "");
         btn.textContent = scene.name;
         btn.onclick = () => {
           state.sceneId = scene.id;
           state.selectedId = null;
-          state.pulsePinId = null;
           renderAll();
         };
         els.stopTabs.appendChild(btn);
       });
     }
 
-    function renderNightControls() {
-      els.nightControls.innerHTML = "";
-      if (state.mode !== "night") return;
+    function renderStatusActions() {
+      els.statusActions.innerHTML = "";
+      if (state.mode !== "night") {
+        const hint = document.createElement("span");
+        hint.textContent = "Drag or swipe to pan";
+        els.statusActions.appendChild(hint);
+        return;
+      }
 
       const labels = { full: "Lines & Names", lines: "Lines Only", pure: "Pure Sky" };
       const order = ["full", "lines", "pure"];
       const skyBtn = document.createElement("button");
-      skyBtn.type = "button";
-      skyBtn.className = "px-2.5 py-1 rounded-full text-[11px] font-semibold surface-card cursor-pointer hover:opacity-85";
-      skyBtn.textContent = "Sky View: " + labels[state.skyView];
+      skyBtn.className = "status-pill-btn";
+      skyBtn.textContent = "🌌 " + labels[state.skyView];
       skyBtn.onclick = () => {
         state.skyView = order[(order.indexOf(state.skyView) + 1) % order.length];
         renderViewer();
       };
 
       const redBtn = document.createElement("button");
-      redBtn.type = "button";
-      redBtn.className = "px-2.5 py-1 rounded-full text-[11px] font-semibold surface-card cursor-pointer hover:opacity-85";
-      redBtn.textContent = state.redVision ? "Red-Light: ON" : "Red-Light: OFF";
+      redBtn.className = "status-pill-btn";
+      redBtn.textContent = state.redVision ? "🔴 Red-Light: ON" : "🔴 Red-Light: OFF";
       redBtn.onclick = () => {
         state.redVision = !state.redVision;
         updateBodyTheme();
         renderViewer();
       };
 
-      els.nightControls.append(skyBtn, redBtn);
+      els.statusActions.append(skyBtn, redBtn);
     }
 
-    function renderSkySearchBar() {
-      const isNight = state.mode === "night";
-      els.skySearchBar.classList.toggle("hidden", !isNight);
-      if (!isNight) return;
+    function renderSkyChips() {
+      const deck = getScene("deck");
+      const q = (els.skySearchInput.value || "").trim().toLowerCase();
+      els.skyChips.innerHTML = "";
 
-      const scene = getScene("deck");
-      const q = state.skyQuery.trim().toLowerCase();
-      const items = (scene.constellations || []).filter(c => {
-        if (!q) return true;
-        return c.name.toLowerCase().includes(q) || (c.shortName || "").toLowerCase().includes(q) || c.summary.toLowerCase().includes(q);
-      });
-
-      els.skyQuickChips.innerHTML = "";
-      if (!items.length) {
-        els.skyQuickChips.innerHTML = `<span class="text-xs text-muted">No matching celestial objects</span>`;
-        return;
-      }
-
-      items.forEach(c => {
-        const active = state.selectedId === c.id;
-        const btn = document.createElement("button");
-        btn.type = "button";
-        btn.className = "px-2.5 py-1 rounded-full text-xs font-semibold transition cursor-pointer surface-card";
-        if (active) {
-          btn.style.borderColor = "var(--accent)";
-          btn.style.color = "var(--accent)";
-        }
-        btn.textContent = "✦ " + (c.shortName || c.name);
-        btn.onclick = () => focusConstellation(c);
-        els.skyQuickChips.appendChild(btn);
-      });
-    }
-
-    function focusConstellation(c) {
-      if (state.skyView === "pure") state.skyView = "full";
-      state.selectedId = c.id;
-      renderViewer();
-      renderDetail();
-      renderSkySearchBar();
-      setTimeout(() => panToPoint(c.labelPos.x, c.labelPos.y), 40);
+      (deck.constellations || [])
+        .filter(c => !q || c.name.toLowerCase().includes(q))
+        .forEach(c => {
+          const btn = document.createElement("button");
+          btn.className = "sky-chip" + (state.selectedId === c.id ? " active" : "");
+          btn.textContent = c.name;
+          btn.onclick = () => {
+            state.selectedId = c.id;
+            if (state.skyView === "pure") state.skyView = "full";
+            renderViewer();
+            renderDetail();
+            panToPercent(c.labelPos.x, c.labelPos.y);
+          };
+          els.skyChips.appendChild(btn);
+        });
     }
 
     function attachDragCalibration(el, coordObj, label) {
       el.addEventListener("pointerdown", e => {
-        if (!state.calibrate) return;
+        if (!state.editMode || !state.calibrate) return;
         e.stopPropagation();
         e.preventDefault();
         el.classList.add("dragging");
@@ -921,7 +1291,7 @@
           coordObj.y = Math.round(y * 10) / 10;
           el.style.left = coordObj.x + "%";
           el.style.top = coordObj.y + "%";
-          els.coordBadge.textContent = `${label} → x: ${coordObj.x}%, y: ${coordObj.y}%`;
+          els.coordBadge.textContent = `${label} → x: ${coordObj.x}, y: ${coordObj.y}`;
         };
 
         const up = () => {
@@ -935,17 +1305,15 @@
       });
     }
 
-    function panToPoint(xPercent, yPercent = null) {
-      const maxScrollX = els.viewport.scrollWidth - els.viewport.clientWidth;
-      const targetX = maxScrollX > 0
-        ? Math.max(0, Math.min(maxScrollX, (xPercent / 100) * els.viewport.scrollWidth - els.viewport.clientWidth / 2))
-        : 0;
-
+    function panToPercent(xPercent, yPercent = null) {
+      const maxX = els.viewport.scrollWidth - els.viewport.clientWidth;
+      const targetX = maxX > 0 ? Math.max(0, Math.min(maxX, (xPercent / 100) * els.viewport.scrollWidth - els.viewport.clientWidth / 2)) : 0;
       const opts = { left: targetX, behavior: "smooth" };
+
       if (yPercent !== null && state.mode === "night") {
-        const maxScrollY = els.viewport.scrollHeight - els.viewport.clientHeight;
-        if (maxScrollY > 0) {
-          opts.top = Math.max(0, Math.min(maxScrollY, (yPercent / 100) * els.viewport.scrollHeight - els.viewport.clientHeight / 2));
+        const maxY = els.viewport.scrollHeight - els.viewport.clientHeight;
+        if (maxY > 0) {
+          opts.top = Math.max(0, Math.min(maxY, (yPercent / 100) * els.viewport.scrollHeight - els.viewport.clientHeight / 2));
         }
       }
       els.viewport.scrollTo(opts);
@@ -955,40 +1323,30 @@
       if (state.mode === "night") state.sceneId = "deck";
       const scene = getScene();
       const slotKey = getActiveSlotKey();
-      const modeNames = {
-        orientation: "Orientation Photo",
-        wildlife: "Wildlife & Kids Art",
-        night: "Upward Zenith Sky"
-      };
+      const modeNames = { orientation: "Orientation", wildlife: "Wildlife & Kids", night: "Porcupine Mountains Night Sky" };
 
       els.activeSlotBadge.textContent = state.mode === "night"
-        ? `Porcupine Mountains Night Sky · ${modeNames.night}`
+        ? "✨ Looking Up · Porcupine Mountains Dark Sky"
         : `${scene.name} · ${modeNames[state.mode]}`;
 
-      els.panoImg.onerror = () => {
-        els.panoImg.onerror = null;
-        els.panoImg.src = getFallbackForSlot(scene, slotKey);
-      };
-      els.panoImg.src = getSlotImage(scene, slotKey);
+      loadSceneImage(els.panoImg, scene, slotKey);
       els.overlayLayer.innerHTML = "";
       els.skySvg.innerHTML = "";
-      els.coordBadge.classList.toggle("hidden", !(state.builderMode && state.calibrate));
-      renderNightControls();
-      renderSkySearchBar();
+      els.coordBadge.style.display = (state.editMode && state.calibrate) ? "block" : "none";
+      renderStatusActions();
+      if (state.mode === "night") renderSkyChips();
 
       if (state.mode === "orientation") {
         (scene.orientationPins || []).forEach(pin => {
           const el = document.createElement("div");
-          const shouldPulse = state.pulsePinId === pin.id;
-          el.className = "ori-pin" + (state.selectedId === pin.id ? " selected" : "") + (shouldPulse ? " pulse" : "");
+          el.className = "ori-pin" + (state.selectedId === pin.id ? " selected pulse" : "");
           el.style.left = pin.x + "%";
           el.style.top = pin.y + "%";
           el.innerHTML = `<div class="ori-label">${pin.label}</div><div class="ori-stem"></div><div class="ori-dot"></div>`;
           el.onclick = e => {
-            if (state.calibrate) return;
+            if (state.editMode && state.calibrate) return;
             e.stopPropagation();
             state.selectedId = pin.id;
-            state.pulsePinId = null;
             renderViewer();
             renderDetail();
             renderMap();
@@ -1003,14 +1361,14 @@
           const sp = WILDLIFE_LIBRARY[pin.speciesId];
           if (!sp) return;
           const found = state.foundSpecies.has(pin.speciesId);
-          const tagPos = pin.tagPos || "bottom";
+          const tagClass = pin.tagPos === "right" ? " tag-right" : (pin.tagPos === "left" ? " tag-left" : "");
           const el = document.createElement("div");
-          el.className = `wild-pin tag-${tagPos}` + (found ? " found" : "") + (state.selectedId === pin.id ? " selected" : "");
+          el.className = "wild-pin" + tagClass + (found ? " found" : "") + (state.selectedId === pin.id ? " selected" : "");
           el.style.left = pin.x + "%";
           el.style.top = pin.y + "%";
           el.innerHTML = `<div class="wild-ring"></div><div class="wild-tag">${found ? "✓ " : ""}${sp.name}</div>`;
           el.onclick = e => {
-            if (state.calibrate) return;
+            if (state.editMode && state.calibrate) return;
             e.stopPropagation();
             state.selectedId = pin.id;
             renderViewer();
@@ -1022,74 +1380,58 @@
       }
 
       if (state.mode === "night") {
-        // Subtle cardinal horizon markers along bottom treetop edge
-        const cardinals = [
-          { label: "N", x: 18 },
-          { label: "NE", x: 36 },
-          { label: "E", x: 54 },
-          { label: "SE", x: 72 },
-          { label: "S", x: 88 }
-        ];
-        cardinals.forEach(cm => {
-          const m = document.createElement("div");
-          m.className = "cardinal-marker";
-          m.style.left = cm.x + "%";
-          m.textContent = cm.label;
-          els.overlayLayer.appendChild(m);
+        // Subtle cardinal markers along the treetop horizon
+        [
+          { text: "N", x: 14 },
+          { text: "NE", x: 32 },
+          { text: "E", x: 50 },
+          { text: "SE", x: 68 },
+          { text: "S", x: 86 }
+        ].forEach(m => {
+          const mark = document.createElement("div");
+          mark.className = "cardinal-mark";
+          mark.style.left = m.x + "%";
+          mark.textContent = m.text;
+          els.overlayLayer.appendChild(mark);
         });
 
         if (state.skyView !== "pure") {
-          const defaultStroke = state.redVision ? "rgba(255, 110, 110, 0.72)" : "rgba(186, 230, 253, 0.78)";
-          const activeStroke = state.redVision ? "#ff4d4d" : "#6ee7b7";
-          const auroraStroke = state.redVision ? "rgba(255, 90, 90, 0.75)" : "rgba(52, 211, 153, 0.88)";
-          const bandStroke = state.redVision ? "rgba(255, 120, 120, 0.45)" : "rgba(196, 181, 253, 0.55)";
+          const stroke = state.redVision ? "rgba(255, 110, 110, 0.72)" : "rgba(186, 230, 253, 0.78)";
+          const auroraStroke = state.redVision ? "rgba(255, 90, 90, 0.65)" : "rgba(110, 231, 183, 0.82)";
 
           (scene.constellations || []).forEach(c => {
-            const isSelected = state.selectedId === c.id;
             const pts = c.points.map(p => p.join(",")).join(" ");
             const poly = document.createElementNS("http://www.w3.org/2000/svg", "polyline");
             poly.setAttribute("points", pts);
             poly.setAttribute("fill", "none");
-
-            if (c.isBand) {
-              poly.setAttribute("stroke", isSelected ? activeStroke : bandStroke);
-              poly.setAttribute("stroke-width", isSelected ? "1.6" : "1.1");
-              poly.setAttribute("stroke-linecap", "round");
-              poly.setAttribute("stroke-dasharray", "0.8 1.4");
-            } else if (c.isAurora) {
-              poly.setAttribute("stroke", isSelected ? activeStroke : auroraStroke);
-              poly.setAttribute("stroke-width", isSelected ? "0.7" : "0.45");
-              poly.setAttribute("stroke-dasharray", "1.4 0.9");
-            } else {
-              poly.setAttribute("stroke", isSelected ? activeStroke : defaultStroke);
-              poly.setAttribute("stroke-width", isSelected ? "0.38" : "0.22");
-            }
+            poly.setAttribute("stroke", c.isAurora ? auroraStroke : stroke);
+            poly.setAttribute("stroke-width", c.isAurora ? "0.42" : "0.22");
+            if (c.isAurora) poly.setAttribute("stroke-dasharray", "1.2 0.8");
             els.skySvg.appendChild(poly);
 
-            if (!c.isAurora && !c.isBand) {
+            if (!c.isAurora) {
               c.points.forEach(([sx, sy]) => {
                 const dot = document.createElementNS("http://www.w3.org/2000/svg", "circle");
                 dot.setAttribute("cx", sx);
                 dot.setAttribute("cy", sy);
-                dot.setAttribute("r", isSelected ? "0.52" : "0.38");
-                dot.setAttribute("fill", isSelected ? activeStroke : (state.redVision ? "#ff9999" : "#ffffff"));
+                dot.setAttribute("r", "0.42");
+                dot.setAttribute("fill", state.redVision ? "#ff9999" : "#ffffff");
                 els.skySvg.appendChild(dot);
               });
             }
 
             if (state.skyView === "full") {
               const lbl = document.createElement("div");
-              lbl.className = "sky-label" + (isSelected ? " selected" : "");
+              lbl.className = "sky-label" + (state.selectedId === c.id ? " selected" : "");
               lbl.style.left = c.labelPos.x + "%";
               lbl.style.top = c.labelPos.y + "%";
               lbl.textContent = c.name;
               lbl.onclick = e => {
-                if (state.calibrate) return;
+                if (state.editMode && state.calibrate) return;
                 e.stopPropagation();
                 state.selectedId = c.id;
                 renderViewer();
                 renderDetail();
-                renderSkySearchBar();
               };
               attachDragCalibration(lbl, c.labelPos, c.name);
               els.overlayLayer.appendChild(lbl);
@@ -1108,7 +1450,7 @@
         if (!pin) return;
         els.detailCategory.textContent = `${scene.name} · ${pin.kind}`;
         els.detailTitle.textContent = pin.label;
-        els.detailBody.innerHTML = `<p>${pin.summary}</p><div class="mt-2.5 p-3 rounded-xl surface-soft border-l-4 text-xs sm:text-sm" style="border-left-color: var(--accent);"><strong>Guest Tip:</strong> ${pin.tip}</div>`;
+        els.detailBody.innerHTML = `<p>${pin.summary}</p><div class="tip-box"><strong>Guest Tip:</strong> ${pin.tip}</div>`;
       } else if (state.mode === "wildlife") {
         const pin = (scene.wildlifePins || []).find(p => p.id === state.selectedId) || scene.wildlifePins?.[0];
         if (!pin) return;
@@ -1116,8 +1458,26 @@
         const found = state.foundSpecies.has(pin.speciesId);
         els.detailCategory.textContent = `Wildlife & Kids · ${sp.habitat}`;
         els.detailTitle.textContent = `${sp.emoji} ${sp.name}`;
-        els.detailBody.innerHTML = `<p>${sp.fact}</p><div class="mt-2.5 p-3 rounded-xl surface-soft border-l-4 text-xs sm:text-sm" style="border-left-color: var(--accent);"><strong>Where to Look:</strong> ${sp.tip}</div>`;
+        els.detailBody.innerHTML = `<p>${sp.fact}</p><div class="tip-box"><strong>Where to Look:</strong> ${sp.tip}</div>`;
 
+        const stampBtn = document.createElement("button");
+        stampBtn.className = "btn primary";
+        stampBtn.textContent = found ? "✓ Badge Collected" : "🐾 Stamp Explorer Badge";
+        stampBtn.onclick = () => {
+          if (found) state.foundSpecies.delete(pin.speciesId);
+          else state.foundSpecies.add(pin.speciesId);
+          renderAll();
+        };
+
+        els.detailActions.append(stampBtn);
+      } else {
+        const c = (scene.constellations || []).find(item => item.id === state.selectedId) || scene.constellations?.[0];
+        if (!c) return;
+        els.detailCategory.textContent = "Porcupine Mountains Dark Sky";
+        els.detailTitle.textContent = `✨ ${c.name}`;
+        els.detailBody.innerHTML = `<p>${c.summary}</p><div class="tip-box"><strong>Viewing Tip:</strong> ${c.tip}</div>`;
+      }
+    }
 
     function renderChecklist() {
       const allPins = [];
@@ -1134,75 +1494,74 @@
         if (!sp) return;
         const found = state.foundSpecies.has(pin.speciesId);
         const btn = document.createElement("button");
-        btn.type = "button";
-        btn.className = "px-2.5 py-2 rounded-xl text-xs font-semibold text-left flex items-center gap-1.5 transition cursor-pointer surface-soft";
-        if (found) btn.style.borderColor = "#10b981";
-        btn.innerHTML = `<span>${found ? "✅" : sp.emoji}</span><span class="truncate">${sp.name}</span>`;
+        btn.className = "check-chip" + (found ? " found" : "");
+        btn.innerHTML = `<span>${found ? "✅" : sp.emoji}</span><span>${sp.name}</span>`;
         btn.onclick = () => {
           state.mode = "wildlife";
           state.sceneId = sceneId;
           state.selectedId = pin.id;
+          syncModeTabs();
           renderAll();
-          setTimeout(() => panToPoint(pin.x), 60);
+          setTimeout(() => panToPercent(pin.x), 60);
         };
         els.checklistGrid.appendChild(btn);
       });
     }
 
-    // 100% Template-Driven Interactive SVG Trail Map
     function renderMap() {
+      const md = LODGE_CONFIG.mapData;
       const isNight = state.mode === "night";
       const waterFill = isNight ? "#152a45" : "#cfe5ef";
       const trailStroke = isNight ? "#6ee7b7" : "#a66d3b";
-      const ridgeStroke = isNight ? "#f59e0b" : "#2d5a43";
       const textFill = isNight ? "#dbeafe" : "#1f3328";
-      const m = LODGE_CONFIG.mapData;
-      const ridge = m.ridgeLandmark;
-      const ridgeActive = state.sceneId === ridge.targetSceneId && state.selectedId === ridge.targetPinId;
+      const mutedFill = isNight ? "#93a6c4" : "#5a6b60";
 
       const nodesSvg = LODGE_CONFIG.scenes.map(sc => {
         const active = sc.id === state.sceneId;
         const fill = active ? (isNight ? "#6ee7b7" : "#2d5a43") : (isNight ? "#1e293b" : "#ffffff");
         const stroke = isNight ? "#93c5fd" : "#1f3328";
-        const dx = sc.mapPos.labelDx || 0;
-        const dy = sc.mapPos.labelDy || 20;
+        const labelY = sc.id === "deck" ? sc.mapPos.y + 18 : sc.mapPos.y + 19;
         return `
           <g class="map-node" data-scene="${sc.id}">
-            <circle cx="${sc.mapPos.x}" cy="${sc.mapPos.y}" r="${active ? 9.5 : 7}" fill="${fill}" stroke="${stroke}" stroke-width="2.5"/>
-            <text x="${sc.mapPos.x + dx}" y="${sc.mapPos.y + dy}" text-anchor="middle" font-size="10" font-weight="700" fill="${textFill}">${sc.name}</text>
+            <circle cx="${sc.mapPos.x}" cy="${sc.mapPos.y}" r="${active ? 9 : 7}" fill="${fill}" stroke="${stroke}" stroke-width="2.5"/>
+            <text x="${sc.mapPos.x}" y="${labelY}" text-anchor="middle" font-size="10.5" font-weight="700" fill="${textFill}">${sc.name}</text>
           </g>
         `;
       }).join("");
 
+      const rl = md.ridgeLandmark;
+      const ridgeActive = state.sceneId === rl.targetScene && state.selectedId === rl.targetPin;
+
       els.trailMapSvg.innerHTML = `
-        <defs>
-          <marker id="loopArrow" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
-            <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="${ridgeStroke}"/>
-          </marker>
-        </defs>
+        <!-- Compass N -->
+        <text x="394" y="24" text-anchor="middle" font-size="11" font-weight="800" fill="${mutedFill}">N</text>
+        <path d="M394 28 L394 42 M390 33 L394 28 L398 33" stroke="${mutedFill}" stroke-width="1.6" fill="none" stroke-linecap="round"/>
 
-        <ellipse cx="${m.lake.cx}" cy="${m.lake.cy}" rx="${m.lake.rx}" ry="${m.lake.ry}" fill="${waterFill}" opacity="0.92"/>
-        <text x="${m.lake.labelX}" y="${m.lake.labelY}" text-anchor="middle" font-size="9.5" font-weight="600" fill="${textFill}" opacity="0.68">${m.lake.label}</text>
-        <path d="${m.creekPath}" fill="none" stroke="${waterFill}" stroke-width="9" stroke-linecap="round"/>
-        <text x="${m.creekLabel.x}" y="${m.creekLabel.y}" text-anchor="middle" font-size="9" font-weight="600" fill="${textFill}" opacity="0.72">${m.creekLabel.text}</text>
+        <!-- Mirror Lake -->
+        <ellipse cx="${md.lake.cx}" cy="${md.lake.cy}" rx="${md.lake.rx}" ry="${md.lake.ry}" fill="${waterFill}" opacity="0.95"/>
+        <text x="${md.lake.cx + 12}" y="${md.lake.cy + 4}" text-anchor="middle" font-size="10" font-weight="700" fill="${mutedFill}">${md.lake.label}</text>
 
-        <path d="${m.meadowPath}" fill="none" stroke="${trailStroke}" stroke-width="3" stroke-dasharray="6 4"/>
-        <path d="${m.leftBranchPath}" fill="none" stroke="${trailStroke}" stroke-width="2.8" stroke-dasharray="5 3.5"/>
+        <!-- Alder Creek (Left of Meadow Path) -->
+        <path d="${md.creekPath}" fill="none" stroke="${waterFill}" stroke-width="9" stroke-linecap="round"/>
+        <text x="116" y="198" text-anchor="end" font-size="9.5" font-weight="600" fill="${mutedFill}">Alder Creek</text>
 
-        <g transform="translate(${m.bridge.x}, ${m.bridge.y}) rotate(${m.bridge.angle})">
-          <rect x="-7" y="-4" width="14" height="8" rx="1.5" fill="${isNight ? "#f59e0b" : "#8b5a2b"}" stroke="${isNight ? "#080d17" : "#ffffff"}" stroke-width="1"/>
-          <line x1="-4" y1="-4" x2="-4" y2="4" stroke="${isNight ? "#080d17" : "#ffffff"}" stroke-width="0.8"/>
-          <line x1="0" y1="-4" x2="0" y2="4" stroke="${isNight ? "#080d17" : "#ffffff"}" stroke-width="0.8"/>
-          <line x1="4" y1="-4" x2="4" y2="4" stroke="${isNight ? "#080d17" : "#ffffff"}" stroke-width="0.8"/>
-        </g>
-        <text x="${m.bridge.labelX}" y="${m.bridge.labelY}" text-anchor="middle" font-size="9" font-weight="600" fill="${textFill}" opacity="0.82">${m.bridge.label}</text>
+        <!-- Meadow Path -->
+        <path d="${md.meadowPath}" fill="none" stroke="${trailStroke}" stroke-width="3" stroke-dasharray="5 4"/>
 
-        <path d="${m.rightLoopPath}" fill="none" stroke="${ridgeStroke}" stroke-width="2.4" stroke-dasharray="5 4" marker-end="url(#loopArrow)"/>
-        <text x="${m.rightLoopLabel.x}" y="${m.rightLoopLabel.y}" text-anchor="middle" font-size="9.2" font-weight="700" fill="${ridgeStroke}">${m.rightLoopLabel.text}</text>
+        <!-- Left Branch: Cedar Footbridge -->
+        <path d="${md.bridgeBranch}" fill="none" stroke="${trailStroke}" stroke-width="2.8" stroke-dasharray="5 4"/>
+        <rect x="${md.bridgePos.x - 8}" y="${md.bridgePos.y - 3}" width="16" height="6" rx="2" fill="${trailStroke}" transform="rotate(-24 ${md.bridgePos.x} ${md.bridgePos.y})"/>
+        <text x="${md.bridgePos.x - 14}" y="${md.bridgePos.y - 8}" text-anchor="end" font-size="9" font-weight="600" fill="${mutedFill}">Cedar Footbridge</text>
 
+        <!-- Right Branch: West Ridge Trail Loop -->
+        <path d="${md.ridgeLoopPath}" fill="none" stroke="${trailStroke}" stroke-width="2.5" stroke-dasharray="4 4" opacity="0.9"/>
+        <text x="328" y="138" text-anchor="middle" font-size="9.5" font-weight="600" fill="${mutedFill}">West Ridge</text>
+        <text x="328" y="150" text-anchor="middle" font-size="9.5" font-weight="600" fill="${mutedFill}">Trail Loop</text>
+
+        <!-- Clickable West Ridge Landmark -->
         <g class="map-node" id="ridgeLandmarkNode">
-          <circle cx="${ridge.x}" cy="${ridge.y}" r="${ridgeActive ? 8 : 5.5}" fill="${ridgeStroke}" stroke="${isNight ? "#ffffff" : "#f7f5f0"}" stroke-width="2"/>
-          <text x="${ridge.labelX}" y="${ridge.labelY}" text-anchor="middle" font-size="10" font-weight="700" fill="${ridgeStroke}">${ridge.label}</text>
+          <polygon points="${rl.x},${rl.y - 9} ${rl.x + 8},${rl.y + 6} ${rl.x - 8},${rl.y + 6}" fill="${ridgeActive ? (isNight ? '#6ee7b7' : '#a66d3b') : (isNight ? '#334155' : '#2d5a43')}" stroke="${isNight ? '#93c5fd' : '#1f3328'}" stroke-width="1.5"/>
+          <text x="${rl.x}" y="${rl.y - 14}" text-anchor="middle" font-size="10" font-weight="700" fill="${textFill}">${rl.label}</text>
         </g>
 
         ${nodesSvg}
@@ -1211,10 +1570,12 @@
       els.trailMapSvg.querySelectorAll(".map-node[data-scene]").forEach(node => {
         node.onclick = () => {
           const id = node.getAttribute("data-scene");
-          if (state.mode === "night" && id !== "deck") state.mode = "orientation";
+          if (state.mode === "night" && id !== "deck") {
+            state.mode = "orientation";
+            syncModeTabs();
+          }
           state.sceneId = id;
           state.selectedId = null;
-          state.pulsePinId = null;
           renderAll();
         };
       });
@@ -1223,82 +1584,72 @@
       if (ridgeNode) {
         ridgeNode.onclick = () => {
           state.mode = "orientation";
-          state.sceneId = ridge.targetSceneId;
-          state.selectedId = ridge.targetPinId;
-          state.pulsePinId = ridge.targetPinId;
+          state.sceneId = rl.targetScene;
+          state.selectedId = rl.targetPin;
+          syncModeTabs();
           renderAll();
-          const targetScene = getScene(ridge.targetSceneId);
-          const targetPin = (targetScene.orientationPins || []).find(p => p.id === ridge.targetPinId);
-          if (targetPin) setTimeout(() => panToPoint(targetPin.x), 60);
+          const pin = getScene(rl.targetScene).orientationPins.find(p => p.id === rl.targetPin);
+          if (pin) setTimeout(() => panToPercent(pin.x), 60);
         };
       }
     }
 
-    // 7 Separate Photo Slots Manager
     function renderSlotManager() {
       const groups = [
-        { title: "1. Orientation Photos (Realistic Daylight)", key: "orientationImage", scenes: LODGE_CONFIG.scenes },
+        { title: "1. Orientation Photos (Daylight)", key: "orientationImage", scenes: LODGE_CONFIG.scenes },
         { title: "2. Wildlife & Kids Art (Illustrated)", key: "wildlifeImage", scenes: LODGE_CONFIG.scenes },
-        { title: "3. Night Sky Stargazing (Zenith)", key: "nightSkyImage", scenes: LODGE_CONFIG.scenes.filter(s => s.id === "deck") }
+        { title: "3. Night Sky Stargazing", key: "nightSkyImage", scenes: LODGE_CONFIG.scenes.filter(s => s.id === "deck") }
       ];
 
       els.slotManager.innerHTML = "";
       groups.forEach(group => {
         const wrap = document.createElement("div");
-        wrap.innerHTML = `<h3 class="text-[11px] font-bold uppercase tracking-wider mb-2" style="color: var(--cedar);">${group.title}</h3>`;
+        wrap.className = "slot-group";
+        wrap.innerHTML = `<h3>${group.title}</h3>`;
 
         group.scenes.forEach(scene => {
-          const expectedPath = DEFAULT_IMAGE_PATHS[scene.id]?.[group.key] || "";
           const row = document.createElement("div");
-          row.className = "p-2.5 rounded-xl surface-soft mb-2 flex items-center gap-3";
+          row.className = "slot-row";
 
           const img = document.createElement("img");
-          img.className = "w-16 h-9 rounded-lg object-cover shrink-0 border";
-          img.style.borderColor = "var(--border)";
-          img.onerror = () => { img.onerror = null; img.src = getFallbackForSlot(scene, group.key); };
-          img.src = getSlotImage(scene, group.key);
+          img.className = "slot-thumb";
+          loadSceneImage(img, scene, group.key);
 
           const right = document.createElement("div");
-          right.className = "flex-1 min-w-0 space-y-1.5";
-          right.innerHTML = `
-            <div class="text-xs font-bold truncate">${scene.name}</div>
-            <div class="text-[10px] font-mono text-muted truncate">${expectedPath}</div>
-          `;
+          right.innerHTML = `<div style="font-size:0.82rem; font-weight:700;">${scene.name}</div>`;
 
           const urlInput = document.createElement("input");
-          urlInput.className = "w-full px-2 py-1 rounded-lg text-[11px] surface-card outline-none";
-          urlInput.placeholder = expectedPath || "Image path or URL + Enter";
+          urlInput.className = "slot-url";
+          urlInput.placeholder = "Relative path or image URL…";
           urlInput.value = scene[group.key] && !scene[group.key].startsWith("data:") ? scene[group.key] : "";
           urlInput.onchange = () => {
-            scene[group.key] = urlInput.value.trim() || expectedPath;
+            scene[group.key] = urlInput.value.trim();
             renderViewer();
             renderSlotManager();
             showToast(`Updated: ${scene.name}`);
           };
 
           const controls = document.createElement("div");
-          controls.className = "flex items-center gap-1.5";
+          controls.className = "slot-controls";
 
           const fileInput = document.createElement("input");
           fileInput.type = "file";
           fileInput.accept = "image/*";
-          fileInput.className = "hidden";
+          fileInput.hidden = true;
           fileInput.onchange = () => {
             if (fileInput.files?.[0]) applyFileToSlot(fileInput.files[0], scene, group.key);
           };
 
           const upBtn = document.createElement("button");
-          upBtn.type = "button";
-          upBtn.className = "px-2.5 py-1 rounded-lg text-[11px] font-semibold surface-card cursor-pointer";
+          upBtn.className = "btn";
           upBtn.textContent = "Upload";
           upBtn.onclick = () => fileInput.click();
 
           const resetBtn = document.createElement("button");
-          resetBtn.type = "button";
-          resetBtn.className = "px-2.5 py-1 rounded-lg text-[11px] font-semibold surface-card cursor-pointer";
-          resetBtn.textContent = "Reset";
+          resetBtn.className = "btn";
+          resetBtn.textContent = "Clear";
           resetBtn.onclick = () => {
-            scene[group.key] = expectedPath;
+            scene[group.key] = "";
             renderViewer();
             renderSlotManager();
           };
@@ -1318,19 +1669,23 @@
       reader.onload = () => {
         scene[slotKey] = reader.result;
         renderViewer();
-        if (!els.drawerBackdrop.classList.contains("hidden")) renderSlotManager();
+        renderSlotManager();
         const labelMap = { orientationImage: "Orientation Photo", wildlifeImage: "Wildlife Art", nightSkyImage: "Night Sky" };
         showToast(`Updated: ${scene.name} — ${labelMap[slotKey]}`);
       };
       reader.readAsDataURL(file);
     }
 
+    function syncModeTabs() {
+      els.modeTabs.querySelectorAll("button").forEach(b => {
+        b.classList.toggle("active", b.dataset.mode === state.mode);
+      });
+    }
+
     function renderAll() {
       els.lodgeTitle.textContent = LODGE_CONFIG.name;
       els.lodgeSubtitle.textContent = LODGE_CONFIG.subtitle;
-      syncBuilderUI();
       updateBodyTheme();
-      syncModeTabs();
       renderStopTabs();
       renderViewer();
       renderDetail();
@@ -1338,59 +1693,45 @@
       renderMap();
     }
 
-    // Mode Tabs
+    // Mode tabs
     els.modeTabs.addEventListener("click", e => {
       const btn = e.target.closest("button[data-mode]");
       if (!btn) return;
       state.mode = btn.dataset.mode;
       if (state.mode === "night") state.sceneId = "deck";
       state.selectedId = null;
-      state.pulsePinId = null;
+      syncModeTabs();
       renderAll();
-      setTimeout(() => {
-        updatePanThumb();
-        if (state.mode === "night") panToPoint(45, 38);
-      }, 60);
     });
 
-    // Night Sky Search Input
-    els.skySearchInput.addEventListener("input", e => {
-      state.skyQuery = e.target.value;
-      renderSkySearchBar();
-    });
-    els.skySearchInput.addEventListener("keydown", e => {
-      if (e.key === "Enter") {
-        const scene = getScene("deck");
-        const q = state.skyQuery.trim().toLowerCase();
-        const match = (scene.constellations || []).find(c =>
-          c.name.toLowerCase().includes(q) || (c.shortName || "").toLowerCase().includes(q)
-        );
-        if (match) focusConstellation(match);
-      }
-    });
+    els.skySearchInput.addEventListener("input", renderSkyChips);
 
-    // 1D & 2D Pointer Panning
-    let isPanning = false, startX = 0, startY = 0, startScrollX = 0, startScrollY = 0;
+    // 2D Drag Panning (X always, Y in Night Sky Mode)
+    let isPanning = false, startX = 0, startY = 0, startScrollL = 0, startScrollT = 0;
     els.viewport.addEventListener("pointerdown", e => {
       if (e.target.closest(".ori-pin, .wild-pin, .sky-label")) return;
       isPanning = true;
       startX = e.clientX;
       startY = e.clientY;
-      startScrollX = els.viewport.scrollLeft;
-      startScrollY = els.viewport.scrollTop;
+      startScrollL = els.viewport.scrollLeft;
+      startScrollT = els.viewport.scrollTop;
     });
     window.addEventListener("pointermove", e => {
       if (!isPanning) return;
-      els.viewport.scrollLeft = startScrollX - (e.clientX - startX);
+      els.viewport.scrollLeft = startScrollL - (e.clientX - startX);
       if (state.mode === "night") {
-        els.viewport.scrollTop = startScrollY - (e.clientY - startY);
+        els.viewport.scrollTop = startScrollT - (e.clientY - startY);
       }
     });
     window.addEventListener("pointerup", () => { isPanning = false; });
 
     function updatePanThumb() {
       const max = els.viewport.scrollWidth - els.viewport.clientWidth;
-      if (max <= 0) { els.panThumb.style.width = "100%"; els.panThumb.style.marginLeft = "0%"; return; }
+      if (max <= 0) {
+        els.panThumb.style.width = "100%";
+        els.panThumb.style.marginLeft = "0%";
+        return;
+      }
       const ratio = els.viewport.clientWidth / els.viewport.scrollWidth;
       const pct = els.viewport.scrollLeft / max;
       const thumbW = Math.max(20, ratio * 100);
@@ -1399,10 +1740,22 @@
     }
     els.viewport.addEventListener("scroll", updatePanThumb);
     window.addEventListener("resize", updatePanThumb);
+
     document.getElementById("panLeft").onclick = () => els.viewport.scrollBy({ left: -240, behavior: "smooth" });
     document.getElementById("panRight").onclick = () => els.viewport.scrollBy({ left: 240, behavior: "smooth" });
 
-    // Upload, Drag-and-Drop, & Clipboard Paste (Builder Mode only)
+    // Hidden Edit Mode Shortcut: Shift + E
+    window.addEventListener("keydown", e => {
+      if (e.shiftKey && e.key.toLowerCase() === "e" && !e.target.matches("input, textarea")) {
+        state.editMode = !state.editMode;
+        if (!state.editMode) state.calibrate = false;
+        updateBodyTheme();
+        renderViewer();
+        showToast(state.editMode ? "Edit Mode unlocked" : "Guest Mode active");
+      }
+    });
+
+    // Edit Mode: Upload, Drag-and-Drop, Paste
     document.getElementById("quickUploadBtn").onclick = () => els.quickFileInput.click();
     els.quickFileInput.onchange = () => {
       if (els.quickFileInput.files?.[0]) {
@@ -1412,13 +1765,13 @@
     };
 
     els.viewerShell.addEventListener("dragover", e => {
-      if (!state.builderMode) return;
+      if (!state.editMode) return;
       e.preventDefault();
       els.viewerShell.classList.add("drag-over");
     });
     els.viewerShell.addEventListener("dragleave", () => els.viewerShell.classList.remove("drag-over"));
     els.viewerShell.addEventListener("drop", e => {
-      if (!state.builderMode) return;
+      if (!state.editMode) return;
       e.preventDefault();
       els.viewerShell.classList.remove("drag-over");
       const file = e.dataTransfer.files?.[0];
@@ -1426,7 +1779,7 @@
     });
 
     window.addEventListener("paste", e => {
-      if (!state.builderMode) return;
+      if (!state.editMode) return;
       const items = e.clipboardData?.items || [];
       for (const item of items) {
         if (item.type.startsWith("image/")) {
@@ -1437,70 +1790,45 @@
       }
     });
 
-    // Secret Builder Mode shortcut: Shift + E
-    window.addEventListener("keydown", e => {
-      const tag = document.activeElement?.tagName;
-      if (tag === "INPUT" || tag === "TEXTAREA") return;
-      if (e.shiftKey && e.key.toLowerCase() === "e") {
-        e.preventDefault();
-        state.builderMode = !state.builderMode;
-        renderAll();
-        showToast(state.builderMode ? "Builder Mode enabled" : "Guest Mode restored");
-      }
-    });
-
-    // Calibrate Pins Toggle
     els.calibrateBtn.onclick = () => {
       state.calibrate = !state.calibrate;
-      els.calibrateBtn.style.backgroundColor = state.calibrate ? "#d97706" : "var(--surface)";
-      els.calibrateBtn.style.color = state.calibrate ? "#ffffff" : "var(--text)";
-      els.calibrateBtn.textContent = state.calibrate ? "✓ Done Calibrating" : "Calibrate Pins";
+      els.calibrateBtn.classList.toggle("calibrate-on", state.calibrate);
+      els.calibrateBtn.textContent = state.calibrate ? "✓ Done Calibrating" : "🎯 Calibrate Pins";
       renderViewer();
-      if (state.calibrate) showToast("Drag any pin, ring, or label on the panorama");
+      if (state.calibrate) showToast("Drag any pin or label on the panorama to adjust");
     };
 
-    // Drawer Controls
-    document.getElementById("drawerBtn").onclick = () => { renderSlotManager(); els.drawerBackdrop.classList.remove("hidden"); };
-    document.getElementById("closeDrawerBtn").onclick = () => els.drawerBackdrop.classList.add("hidden");
-    els.drawerBackdrop.addEventListener("click", e => { if (e.target === els.drawerBackdrop) els.drawerBackdrop.classList.add("hidden"); });
+    document.getElementById("drawerBtn").onclick = () => { renderSlotManager(); els.drawerBackdrop.classList.add("open"); };
+    document.getElementById("closeDrawerBtn").onclick = () => els.drawerBackdrop.classList.remove("open");
+    els.drawerBackdrop.addEventListener("click", e => { if (e.target === els.drawerBackdrop) els.drawerBackdrop.classList.remove("open"); });
 
-    // Copy JSON (iframe-safe execCommand)
-    document.getElementById("copyJsonBtn").onclick = () => {
-      const ta = document.createElement("textarea");
-      ta.value = JSON.stringify(LODGE_CONFIG, null, 2);
-      ta.style.position = "fixed"; ta.style.opacity = "0";
-      document.body.appendChild(ta);
-      ta.select();
+    document.getElementById("copyJsonBtn").onclick = async () => {
       try {
-        document.execCommand("copy");
+        await navigator.clipboard.writeText(JSON.stringify(LODGE_CONFIG, null, 2));
         showToast("Copied LODGE_CONFIG JSON to clipboard");
       } catch {
-        showToast("Copy blocked — use Download Self-Contained HTML");
+        showToast("Clipboard blocked — use Download Self-Contained HTML");
       }
-      document.body.removeChild(ta);
     };
 
-    // Download Self-Contained HTML
     document.getElementById("exportHtmlBtn").onclick = () => {
       const raw = "<!DOCTYPE html>\n" + document.documentElement.outerHTML;
       const serialized = JSON.stringify(LODGE_CONFIG);
       const baked = raw.replace(
-        /\/\/ __EMBEDDED_CONFIG__[\s\S]*?let LODGE_CONFIG = .*?;/,
+        /\/\/ __EMBEDDED_CONFIG__[\s\S]*?let LODGE_CONFIG = \{[\s\S]*?\n    \};/,
         `// __EMBEDDED_CONFIG__\n    let LODGE_CONFIG = ${serialized};`
       );
       const blob = new Blob([baked], { type: "text/html" });
       const a = document.createElement("a");
       a.href = URL.createObjectURL(blob);
-      a.download = `${LODGE_CONFIG.id || "lodge"}-explorer.html`;
+      a.download = "index.html";
       a.click();
       URL.revokeObjectURL(a.href);
-      showToast("Downloaded self-contained HTML");
+      showToast("Downloaded index.html");
     };
 
-    window.addEventListener("load", () => {
-      renderAll();
-      setTimeout(updatePanThumb, 60);
-    });
+    renderAll();
+    setTimeout(updatePanThumb, 60);
   </script>
 </body>
 </html>
